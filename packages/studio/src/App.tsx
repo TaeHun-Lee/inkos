@@ -49,7 +49,7 @@ export function App() {
   const [route, setRoute] = useState<Route>({ page: "dashboard" });
   const sse = useSSE();
   const { theme, setTheme } = useTheme();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { data: project, refetch: refetchProject } = useApi<{ language: string; languageExplicit: boolean }>("/project");
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [ready, setReady] = useState(false);
@@ -60,6 +60,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
   }, [isDark]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     if (project) {
@@ -134,7 +138,19 @@ export function App() {
             <button
               onClick={() => setTheme(isDark ? "light" : "dark")}
               className="w-8 h-8 flex items-center justify-center rounded-lg bg-secondary text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all shadow-sm"
-              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              title={
+                isDark
+                  ? lang === "ko"
+                    ? "라이트 모드로 전환"
+                    : lang === "en"
+                      ? "Switch to Light Mode"
+                      : "切换到浅色模式"
+                  : lang === "ko"
+                    ? "다크 모드로 전환"
+                    : lang === "en"
+                      ? "Switch to Dark Mode"
+                      : "切换到深色模式"
+              }
             >
               {isDark ? <Sun size={16} /> : <Moon size={16} />}
             </button>
@@ -147,7 +163,13 @@ export function App() {
                   ? "bg-primary text-primary-foreground shadow-primary/20"
                   : "bg-secondary text-muted-foreground hover:text-primary hover:bg-primary/10"
               }`}
-              title="Toggle AI Assistant"
+              title={
+                lang === "ko"
+                  ? "AI 어시스턴트 토글"
+                  : lang === "en"
+                    ? "Toggle AI Assistant"
+                    : "切换 AI 助手"
+              }
             >
               <MessageSquare size={16} />
             </button>

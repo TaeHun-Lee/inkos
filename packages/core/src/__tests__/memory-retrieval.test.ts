@@ -117,6 +117,56 @@ describe("retrieveMemorySelection", () => {
     expect(terms).not.toContain("商会路线");
   });
 
+  it("extracts Korean focus terms and strips negative guidance tails", () => {
+    const extractQueryTerms = (memoryRetrieval as Record<string, unknown>).extractQueryTerms as
+      | ((goal: string, outlineNode: string | undefined, mustKeep: ReadonlyArray<string>) => ReadonlyArray<string>)
+      | undefined;
+
+    expect(extractQueryTerms).toBeDefined();
+
+    // Negative tail "덮지 마라" should be stripped from goal
+    const terms = extractQueryTerms?.(
+      "이번 화는 사부 빚에 집중하고 상회 노선은 덮지 마라",
+      undefined,
+      ["임월은 사부빚을 포기하지 않는다."],
+    ) ?? [];
+
+    // Korean focus terms should be extracted
+    expect(terms.some((t: string) => t.includes("사부"))).toBe(true);
+    // "상회 노선은 덮지 마라" — after stripping "덮지 마라", "상회 노선은" should still remain
+    // but the key is that Korean terms are extracted at all
+    expect(terms.length).toBeGreaterThan(0);
+
+    // Verify pure negative guidance stripping
+    const termsNegOnly = extractQueryTerms?.(
+      "상회 노선은 피하라",
+      undefined,
+      [],
+    ) ?? [];
+    // "피하라" should strip the tail, leaving little or nothing
+    expect(termsNegOnly.some((t: string) => t.includes("피하라"))).toBe(false);
+  });
+
+  it("keeps buildLegacyQueryTerms in sync with extractQueryTerms for Korean focus guidance", () => {
+    const extractQueryTerms = (memoryRetrieval as Record<string, unknown>).extractQueryTerms as
+      | ((goal: string, outlineNode: string | undefined, mustKeep: ReadonlyArray<string>) => ReadonlyArray<string>)
+      | undefined;
+    const buildLegacyQueryTerms = (memoryRetrieval as Record<string, unknown>).buildLegacyQueryTerms as
+      | ((goal: string, outlineNode: string | undefined, mustKeep: ReadonlyArray<string>) => ReadonlyArray<string>)
+      | undefined;
+
+    expect(extractQueryTerms).toBeDefined();
+    expect(buildLegacyQueryTerms).toBeDefined();
+
+    const goal = "이번 화는 사부 빚을 다시 추적하고 상회 노선은 주선을 빼앗지 못하게 한다.";
+    const outlineNode = "상회 소음은 처리하되 사부 빚 주선을 계속 붙든다.";
+    const mustKeep = ["임월은 사부 빚을 포기하지 않는다."];
+
+    expect(buildLegacyQueryTerms?.(goal, outlineNode, mustKeep)).toEqual(
+      extractQueryTerms?.(goal, outlineNode, mustKeep),
+    );
+  });
+
   it("prefers the mentor-debt recap chapter over nearby guild-noise chapters in English retrieval", async () => {
     root = await mkdtemp(join(tmpdir(), "inkos-memory-retrieval-en-test-"));
     const bookDir = join(root, "book");
@@ -229,6 +279,74 @@ describe("retrieveMemorySelection", () => {
     });
 
     expect(result.summaries.map((summary) => summary.chapter)).toContain(50);
+  });
+
+  sqliteIt("prefers Korean mentor-debt summaries, hooks, and facts in sqlite-backed retrieval", async () => {
+    root = await mkdtemp(join(tmpdir(), "inkos-memory-retrieval-ko-test-"));
+    const bookDir = join(root, "book");
+    const storyDir = join(bookDir, "story");
+    await mkdir(storyDir, { recursive: true });
+
+    await Promise.all([
+      writeFile(
+        join(storyDir, "current_state.md"),
+        [
+          "# 현재 상태",
+          "",
+          "| 항목 | 값 |",
+          "| --- | --- |",
+          "| 현재 화수 | 10 |",
+          "| 현재 위치 | 옛 장부 보관고 |",
+          "| 주인공 상태 | 임월은 사부 빚 장부를 숨긴 채 다시 단서를 훑고 있다. |",
+          "| 현재 목표 | 사부 빚을 다시 추적한다. |",
+          "| 현재 갈등 | 사부 빚 때문에 상회와 정면으로 부딪친다. |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+      writeFile(
+        join(storyDir, "pending_hooks.md"),
+        [
+          "# 복선 현황",
+          "",
+          "| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| merchant-route | 4 | mystery | open | 9 | 상회 노선 정체 확인 | 중반 | 상회 노선 소음이 계속된다. |",
+          "| mentor-debt | 2 | relationship | open | 10 | 사부 빚 문서를 회수한다 | 즉시 | 사부 빚 장부와 서명이 아직 남아 있다. |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+      writeFile(
+        join(storyDir, "chapter_summaries.md"),
+        [
+          "# 화별 요약",
+          "",
+          "| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| 7 | 상회 소음 7 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 8 | 상회 소음 8 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 9 | 상회 소음 9 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 10 | 사부 빚 회수 10 | 임월 | 임월이 사부 빚 장부와 서명을 다시 추적한다 | 사부 빚을 포기하지 않기로 굳힌다 | mentor-debt 진전 | 팽팽 | 주선 |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+    ]);
+
+    const result = await retrieveMemorySelection({
+      bookDir,
+      chapterNumber: 11,
+      goal: "이번 화는 사부 빚을 다시 추적하고 상회 노선은 주선을 빼앗지 못하게 한다.",
+      mustKeep: ["임월은 사부 빚을 포기하지 않는다."],
+    });
+
+    expect(result.dbPath).toContain("memory.db");
+    expect(result.summaries.at(-1)?.chapter).toBe(10);
+    expect(result.hooks[0]?.hookId).toBe("mentor-debt");
+    expect(result.facts.slice(0, 2).map((fact) => fact.predicate)).toEqual(
+      expect.arrayContaining(["현재 목표", "현재 갈등"]),
+    );
   });
 
   it("keeps the mentor-debt recap chapter in markdown fallback mode for English books", async () => {
@@ -367,6 +485,84 @@ describe("retrieveMemorySelection", () => {
     expect(result.dbPath).toBeUndefined();
     expect(result.summaries.map((summary) => summary.chapter)).toContain(50);
     expect(result.summaries.at(-1)?.chapter).toBe(50);
+  });
+
+  it("keeps Korean mentor-debt summaries, hooks, and facts in markdown fallback mode", async () => {
+    root = await mkdtemp(join(tmpdir(), "inkos-memory-retrieval-ko-fallback-test-"));
+    const bookDir = join(root, "book");
+    const storyDir = join(bookDir, "story");
+    await mkdir(storyDir, { recursive: true });
+
+    await Promise.all([
+      writeFile(
+        join(storyDir, "current_state.md"),
+        [
+          "# 현재 상태",
+          "",
+          "| 항목 | 값 |",
+          "| --- | --- |",
+          "| 현재 화수 | 10 |",
+          "| 현재 위치 | 옛 장부 보관고 |",
+          "| 주인공 상태 | 임월은 사부 빚 장부를 숨긴 채 다시 단서를 훑고 있다. |",
+          "| 현재 목표 | 사부 빚을 다시 추적한다. |",
+          "| 현재 갈등 | 사부 빚 때문에 상회와 정면으로 부딪친다. |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+      writeFile(
+        join(storyDir, "pending_hooks.md"),
+        [
+          "# 복선 현황",
+          "",
+          "| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| merchant-route | 4 | mystery | open | 9 | 상회 노선 정체 확인 | 중반 | 상회 노선 소음이 계속된다. |",
+          "| mentor-debt | 2 | relationship | open | 10 | 사부 빚 문서를 회수한다 | 즉시 | 사부 빚 장부와 서명이 아직 남아 있다. |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+      writeFile(
+        join(storyDir, "chapter_summaries.md"),
+        [
+          "# 화별 요약",
+          "",
+          "| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| 7 | 상회 소음 7 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 8 | 상회 소음 8 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 9 | 상회 소음 9 | 임월 | 상회 노선 잡음만 늘어난다 | 상회 쪽 잡음 유지 | merchant-route 유지 | 답답 | 우회 |",
+          "| 10 | 사부 빚 회수 10 | 임월 | 임월이 사부 빚 장부와 서명을 다시 추적한다 | 사부 빚을 포기하지 않기로 굳힌다 | mentor-debt 진전 | 팽팽 | 주선 |",
+          "",
+        ].join("\n"),
+        "utf-8",
+      ),
+    ]);
+
+    vi.resetModules();
+    vi.doMock("../state/memory-db.js", () => ({
+      MemoryDB: class {
+        constructor() {
+          throw new Error("sqlite unavailable");
+        }
+      },
+    }));
+    const { retrieveMemorySelection: retrieveFallback } = await import("../utils/memory-retrieval.js");
+
+    const result = await retrieveFallback({
+      bookDir,
+      chapterNumber: 11,
+      goal: "이번 화는 사부 빚을 다시 추적하고 상회 노선은 주선을 빼앗지 못하게 한다.",
+      mustKeep: ["임월은 사부 빚을 포기하지 않는다."],
+    });
+
+    expect(result.dbPath).toBeUndefined();
+    expect(result.summaries.at(-1)?.chapter).toBe(10);
+    expect(result.hooks[0]?.hookId).toBe("mentor-debt");
+    expect(result.facts.slice(0, 2).map((fact) => fact.predicate)).toEqual(
+      expect.arrayContaining(["현재 목표", "현재 갈등"]),
+    );
   });
 
   sqliteIt("uses existing sqlite summaries and hooks without requiring markdown truth files", async () => {

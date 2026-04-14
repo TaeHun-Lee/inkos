@@ -346,6 +346,55 @@ describe("ComposerAgent", () => {
     expect(factEntry?.excerpt).toContain("Mentor debt with the vanished teacher");
   });
 
+  it("keeps Korean fact anchors instead of falling back to a generic fact anchor", async () => {
+    book = {
+      ...book,
+      language: "ko",
+    };
+
+    await writeFile(
+      join(storyDir, "current_state.md"),
+      [
+        "# 현재 상태",
+        "",
+        "| 항목 | 값 |",
+        "| --- | --- |",
+        "| 현재 화수 | 25 |",
+        "| 현재 위치 | 옛 장부 보관고 |",
+        "| 주인공 상태 | 임월은 사부 빚 장부를 끝까지 놓지 않는다. |",
+        "| 현재 목표 | 사부 빚 문서를 회수한다. |",
+        "| 현재 갈등 | 사부 빚 때문에 상회와 정면으로 부딪친다. |",
+        "",
+      ].join("\n"),
+      "utf-8",
+    );
+
+    const composer = new ComposerAgent({
+      client: {} as ConstructorParameters<typeof ComposerAgent>[0]["client"],
+      model: "test-model",
+      projectRoot: root,
+      bookId: book.id,
+    });
+
+    const result = await composer.composeChapter({
+      book,
+      bookDir,
+      chapterNumber: 26,
+      plan: {
+        ...plan,
+        intent: {
+          ...plan.intent,
+          chapter: 26,
+          goal: "이번 화는 사부 빚을 다시 추적한다.",
+        },
+      },
+    });
+
+    const selectedSources = result.contextPackage.selectedContext.map((entry) => entry.source);
+    expect(selectedSources).toContain("story/current_state.md#현재-갈등");
+    expect(selectedSources).not.toContain("story/current_state.md#fact");
+  });
+
   it("adds relevant volume-summary evidence for long-span retrieval after consolidation", async () => {
     await writeFile(
       join(storyDir, "volume_summaries.md"),
@@ -391,6 +440,55 @@ describe("ComposerAgent", () => {
 
     expect(volumeEntry).toBeDefined();
     expect(volumeEntry?.excerpt).toContain("mentor oath");
+  });
+
+  it("keeps Korean volume-summary anchors instead of falling back to volume-summary", async () => {
+    book = {
+      ...book,
+      language: "ko",
+    };
+
+    await writeFile(
+      join(storyDir, "volume_summaries.md"),
+      [
+        "# Volume Summaries",
+        "",
+        "## 회귀의 시작",
+        "",
+        "임월이 사부 빚 장부를 다시 추적하며 회귀의 첫 단서를 확인한다.",
+        "",
+        "## 상회 소음",
+        "",
+        "상회 노선 잡음이 주변을 채우지만 주선은 아니다.",
+        "",
+      ].join("\n"),
+      "utf-8",
+    );
+
+    const composer = new ComposerAgent({
+      client: {} as ConstructorParameters<typeof ComposerAgent>[0]["client"],
+      model: "test-model",
+      projectRoot: root,
+      bookId: book.id,
+    });
+
+    const result = await composer.composeChapter({
+      book,
+      bookDir,
+      chapterNumber: 81,
+      plan: {
+        ...plan,
+        intent: {
+          ...plan.intent,
+          chapter: 81,
+          goal: "이번 화는 회귀의 시작에서 드러난 사부 빚 문서를 다시 추적한다.",
+        },
+      },
+    });
+
+    const selectedSources = result.contextPackage.selectedContext.map((entry) => entry.source);
+    expect(selectedSources).toContain("story/volume_summaries.md#회귀의-시작");
+    expect(selectedSources).not.toContain("story/volume_summaries.md#volume-summary");
   });
 
   it("adds explicit title history, mood trail, and canon evidence for governed writing", async () => {

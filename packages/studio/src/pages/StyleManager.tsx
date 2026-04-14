@@ -30,10 +30,10 @@ export interface StyleStatusNotice {
 export function buildStyleStatusNotice(analyzeStatus: string, importStatus: string): StyleStatusNotice | null {
   const message = analyzeStatus.trim() || importStatus.trim();
   if (!message) return null;
-  if (message.startsWith("Error:")) {
+  if (message.startsWith("Error:") || message.startsWith("错误：") || message.startsWith("오류:")) {
     return { tone: "error", message };
   }
-  if (message.endsWith("...")) {
+  if (message.endsWith("...") || message.endsWith("…")) {
     return { tone: "info", message };
   }
   return { tone: "success", message };
@@ -41,6 +41,27 @@ export function buildStyleStatusNotice(analyzeStatus: string, importStatus: stri
 
 export function StyleManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunction }) {
   const c = useColors(theme);
+  const lang = t("nav.connected") === "연결됨" ? "ko" : t("nav.connected") === "Connected" ? "en" : "zh";
+  const ui = lang === "ko"
+    ? {
+        sample: "sample",
+        errorPrefix: "오류:",
+        importing: "가져오는 중...",
+        imported: "문체 가이드를 성공적으로 가져왔습니다!",
+      }
+    : lang === "en"
+      ? {
+          sample: "sample",
+          errorPrefix: "Error:",
+          importing: "Importing...",
+          imported: "Style guide imported successfully!",
+        }
+      : {
+          sample: "sample",
+          errorPrefix: "错误：",
+          importing: "导入中...",
+          imported: "文风指南导入成功！",
+        };
   const [text, setText] = useState("");
   const [sourceName, setSourceName] = useState("");
   const [profile, setProfile] = useState<StyleProfile | null>(null);
@@ -60,23 +81,23 @@ export function StyleManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
       const data = await fetchJson<StyleProfile>("/style/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, sourceName: sourceName || "sample" }),
+        body: JSON.stringify({ text, sourceName: sourceName || ui.sample }),
       });
       setProfile(data);
     } catch (e) {
-      setAnalyzeStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setAnalyzeStatus(`${ui.errorPrefix} ${e instanceof Error ? e.message : String(e)}`);
     }
     setLoading(false);
   };
 
   const handleImport = async () => {
     if (!importBookId || !text.trim()) return;
-    setImportStatus("Importing...");
+    setImportStatus(ui.importing);
     try {
-      await postApi(`/books/${importBookId}/style/import`, { text, sourceName: sourceName || "sample" });
-      setImportStatus("Style guide imported successfully!");
+      await postApi(`/books/${importBookId}/style/import`, { text, sourceName: sourceName || ui.sample });
+      setImportStatus(ui.imported);
     } catch (e) {
-      setImportStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setImportStatus(`${ui.errorPrefix} ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 

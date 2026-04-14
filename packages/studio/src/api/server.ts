@@ -592,7 +592,12 @@ export function createStudioServer(initialConfig: ProjectConfig, root: string) {
         tools,
         activeBookId,
       });
-      const response = result.responseText ?? "Acknowledged.";
+      const response = result.responseText
+        ?? (cachedConfig.language === "ko"
+          ? "확인했습니다."
+          : cachedConfig.language === "en"
+            ? "Acknowledged."
+            : "已收到。");
 
       broadcast("agent:complete", { instruction, activeBookId, response });
       return c.json({ response, session: result.session, request: result.request });
@@ -611,7 +616,7 @@ export function createStudioServer(initialConfig: ProjectConfig, root: string) {
   // --- Language setup ---
 
   app.post("/api/project/language", async (c) => {
-    const { language } = await c.req.json<{ language: "zh" | "en" }>();
+    const { language } = await c.req.json<{ language: "zh" | "en" | "ko" }>();
     const configPath = join(root, "inkos.json");
     try {
       const raw = await readFile(configPath, "utf-8");
@@ -936,7 +941,7 @@ export function createStudioServer(initialConfig: ProjectConfig, root: string) {
         ...(updates.chapterWordCount !== undefined ? { chapterWordCount: Number(updates.chapterWordCount) } : {}),
         ...(updates.targetChapters !== undefined ? { targetChapters: Number(updates.targetChapters) } : {}),
         ...(updates.status !== undefined ? { status: updates.status as typeof book.status } : {}),
-        ...(updates.language !== undefined ? { language: updates.language as "zh" | "en" } : {}),
+        ...(updates.language !== undefined ? { language: updates.language as "zh" | "en" | "ko" } : {}),
         updatedAt: new Date().toISOString(),
       };
       await state.saveBookConfig(id, updated);
@@ -1228,7 +1233,7 @@ export function createStudioServer(initialConfig: ProjectConfig, root: string) {
       targetChapters: body.targetChapters ?? 100,
       chapterWordCount: body.chapterWordCount ?? 3000,
       fanficMode: (body.mode ?? "canon") as "canon",
-      ...(body.language ? { language: body.language as "zh" | "en" } : {}),
+      ...(body.language ? { language: body.language as "zh" | "en" | "ko" } : {}),
       createdAt: now,
       updatedAt: now,
     };

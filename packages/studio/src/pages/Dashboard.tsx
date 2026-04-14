@@ -129,6 +129,24 @@ export function Dashboard({ nav, sse, theme, t }: { nav: Nav; sse: { messages: R
   const [menuOpenBookId, setMenuOpenBookId] = useState<string | null>(null);
   const { data, loading, error, refetch } = useApi<{ books: ReadonlyArray<BookSummary> }>("/books");
   const writingBooks = useMemo(() => deriveActiveBookIds(sse.messages), [sse.messages]);
+  const lang = t("nav.connected") === "연결됨" ? "ko" : t("nav.connected") === "Connected" ? "en" : "zh";
+  const ui = lang === "ko"
+    ? {
+        gathering: "원고를 불러오는 중...",
+        failedLoad: "서재를 불러오지 못했습니다",
+        writeFailed: "집필 요청 실패",
+      }
+    : lang === "en"
+      ? {
+          gathering: "Gathering manuscripts...",
+          failedLoad: "Failed to load library",
+          writeFailed: "Write failed",
+        }
+      : {
+          gathering: "正在整理书稿…",
+          failedLoad: "书库加载失败",
+          writeFailed: "写作失败",
+        };
 
   const logEvents = sse.messages.filter((m) => m.event === "log").slice(-8);
   const progressEvent = sse.messages.filter((m) => m.event === "llm:progress").slice(-1)[0];
@@ -144,14 +162,14 @@ export function Dashboard({ nav, sse, theme, t }: { nav: Nav; sse: { messages: R
   if (loading) return (
     <div className="flex flex-col items-center justify-center py-32 space-y-4">
       <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
-      <span className="text-sm text-muted-foreground animate-pulse">Gathering manuscripts...</span>
+      <span className="text-sm text-muted-foreground animate-pulse">{ui.gathering}</span>
     </div>
   );
 
   if (error) return (
     <div className="flex flex-col items-center justify-center py-20 bg-destructive/5 border border-destructive/20 rounded-2xl">
       <AlertCircle className="text-destructive mb-4" size={32} />
-      <h2 className="text-lg font-semibold text-destructive">Failed to load library</h2>
+      <h2 className="text-lg font-semibold text-destructive">{ui.failedLoad}</h2>
       <p className="text-sm text-muted-foreground mt-1">{error}</p>
     </div>
   );
@@ -242,6 +260,9 @@ export function Dashboard({ nav, sse, theme, t }: { nav: Nav; sse: { messages: R
                     {book.language === "en" && (
                       <span className="px-1.5 py-0.5 rounded border border-primary/20 text-primary text-[10px] font-bold">EN</span>
                     )}
+                    {book.language === "ko" && (
+                      <span className="px-1.5 py-0.5 rounded border border-primary/20 text-primary text-[10px] font-bold">KO</span>
+                    )}
                     {book.fanficMode && (
                       <span className="flex items-center gap-1 text-purple-500">
                         <Zap size={12} />
@@ -255,7 +276,7 @@ export function Dashboard({ nav, sse, theme, t }: { nav: Nav; sse: { messages: R
                   <button
                     onClick={async () => {
                       try { await postApi(`/books/${book.id}/write-next`); }
-                      catch (e) { alert(e instanceof Error ? e.message : "Write failed"); }
+                      catch (e) { alert(e instanceof Error ? e.message : ui.writeFailed); }
                     }}
                     disabled={isWriting}
                     className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all shadow-sm ${

@@ -68,7 +68,7 @@ export function ChapterReader({ bookId, chapterNumber, nav, theme, t }: {
       setEditing(false);
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Save failed");
+      alert(e instanceof Error ? e.message : t("common.error"));
     } finally {
       setSaving(false);
     }
@@ -81,13 +81,13 @@ export function ChapterReader({ bookId, chapterNumber, nav, theme, t }: {
     </div>
   );
 
-  if (error) return <div className="text-destructive p-8 bg-destructive/5 rounded-xl border border-destructive/20">Error: {error}</div>;
+  if (error) return <div className="text-destructive p-8 bg-destructive/5 rounded-xl border border-destructive/20">{t("common.error")}: {error}</div>;
   if (!data) return null;
 
   // Split markdown content into title and body
   const lines = data.content.split("\n");
   const titleLine = lines.find((l) => l.startsWith("# "));
-  const title = titleLine?.replace(/^#\s*/, "") ?? `Chapter ${chapterNumber}`;
+  const title = titleLine?.replace(/^#\s*/, "") ?? t("chapter.label").replace("{n}", String(chapterNumber));
   const body = lines
     .filter((l) => l !== titleLine)
     .join("\n")
@@ -98,7 +98,7 @@ export function ChapterReader({ bookId, chapterNumber, nav, theme, t }: {
       await postApi(`/books/${bookId}/chapters/${chapterNumber}/approve`);
       nav.toBook(bookId);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Approve failed");
+      alert(e instanceof Error ? e.message : t("common.error"));
     }
   };
 
@@ -107,7 +107,7 @@ export function ChapterReader({ bookId, chapterNumber, nav, theme, t }: {
       await postApi(`/books/${bookId}/chapters/${chapterNumber}/reject`);
       nav.toBook(bookId);
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Reject failed");
+      alert(e instanceof Error ? e.message : t("common.error"));
     }
   };
 

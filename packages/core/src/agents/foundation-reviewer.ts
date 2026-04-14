@@ -234,7 +234,7 @@ ${canonBlock}${styleBlock}
 
     for (let i = 0; i < dimensions.length; i++) {
       const regex = new RegExp(
-        `=== DIMENSION: ${i + 1} ===\\s*[\\s\\S]*?(?:分数|Score)[：:]\\s*(\\d+)[\\s\\S]*?(?:意见|Feedback)[：:]\\s*([\\s\\S]*?)(?==== |$)`,
+        `=== DIMENSION: ${i + 1} ===\\s*[\\s\\S]*?(?:점수|分数|Score)[：:]\\s*(\\d+)[\\s\\S]*?(?:의견|意见|Feedback)[：:]\\s*([\\s\\S]*?)(?==== |$)`,
       );
       const match = content.match(regex);
       parsedDimensions.push({
@@ -251,7 +251,7 @@ ${canonBlock}${styleBlock}
     const passed = totalScore >= PASS_THRESHOLD && !anyBelowFloor;
 
     const overallMatch = content.match(
-      /=== OVERALL ===[\s\S]*?(?:总评|Summary)[：:]\s*([\s\S]*?)$/,
+      /=== OVERALL ===[\s\S]*?(?:총평|总评|Summary)[：:]\s*([\s\S]*?)$/,
     );
     const overallFeedback = overallMatch ? overallMatch[1]!.trim() : "(parse failed)";
 

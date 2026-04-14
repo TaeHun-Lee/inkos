@@ -20,6 +20,7 @@ import {
   renderHookSnapshot,
   renderSummarySnapshot,
 } from "./story-markdown.js";
+import { normalizeSlugLikeText } from "./slug.js";
 export {
   buildPlannerHookAgenda,
   isFuturePlannedHook,
@@ -191,23 +192,8 @@ async function readStructuredState<T>(
   }
 }
 
-function buildLegacyQueryTerms(goal: string, outlineNode: string | undefined, mustKeep: ReadonlyArray<string>): string[] {
-  const stopWords = new Set([
-    "bring", "focus", "back", "chapter", "clear", "narrative", "before", "opening",
-    "track", "the", "with", "from", "that", "this", "into", "still", "cannot",
-    "current", "state", "advance", "conflict", "story", "keep", "must", "local",
-  ]);
-
-  const source = [goal, outlineNode ?? "", ...mustKeep].join(" ");
-  const english = source.match(/[a-z]{4,}/gi) ?? [];
-  const chinese = source.match(/[\u4e00-\u9fff]{2,4}/g) ?? [];
-
-  return [...new Set(
-    [...english, ...chinese]
-      .map((term) => term.trim())
-      .filter((term) => term.length >= 2)
-      .filter((term) => !stopWords.has(term.toLowerCase())),
-  )].slice(0, 12);
+export function buildLegacyQueryTerms(goal: string, outlineNode: string | undefined, mustKeep: ReadonlyArray<string>): string[] {
+  return extractQueryTerms(goal, outlineNode, mustKeep);
 }
 
 function extractTermsFromText(text: string): string[] {
@@ -220,7 +206,7 @@ function extractTermsFromText(text: string): string[] {
     "does", "not", "only", "just", "then", "than",
   ]);
 
-  const normalized = text.replace(/第\d+章/g, " ");
+  const normalized = text.replace(/第\d+章/g, " ").replace(/제\d+화/g, " ");
   const english = (normalized.match(/[a-z]{4,}/gi) ?? [])
     .map((term) => term.trim())
     .filter((term) => term.length >= 2)
@@ -229,7 +215,10 @@ function extractTermsFromText(text: string): string[] {
   const chineseSegments = normalized.match(/[\u4e00-\u9fff]{2,}/g) ?? [];
   const chinese = chineseSegments.flatMap((segment) => extractChineseFocusTerms(segment));
 
-  return [...english, ...chinese];
+  const koreanSegments = normalized.match(/[가-힣]{2,}/g) ?? [];
+  const korean = koreanSegments.flatMap((segment) => extractKoreanFocusTerms(segment));
+
+  return [...english, ...chinese, ...korean];
 }
 
 function extractChineseFocusTerms(segment: string): string[] {
@@ -254,12 +243,37 @@ function extractChineseFocusTerms(segment: string): string[] {
   return [...terms].filter((term) => term.length >= 2);
 }
 
+function extractKoreanFocusTerms(segment: string): string[] {
+  const stripped = segment
+    .replace(/^(이번\s*화|이번\s*장|이번\s*회|우선|먼저|계속|다시|집중|초점|돌아가|되돌리|유지)+/, "")
+    .trim();
+
+  const target = stripped.length >= 2 ? stripped : segment;
+  const terms = new Set<string>();
+
+  if (target.length <= 6) {
+    terms.add(target);
+  } else {
+    for (let size = 2; size <= 6; size += 2) {
+      if (target.length >= size) {
+        terms.add(target.slice(-size));
+      }
+    }
+    if (target.length > 6) {
+      terms.add(target.slice(0, 6));
+    }
+  }
+
+  return [...terms].filter((term) => term.length >= 2);
+}
+
 function stripNegativeGuidance(text: string): string {
   if (!text) return "";
 
   return text
     .replace(/\b(do not|don't|avoid|without|instead of)\b[\s\S]*$/i, " ")
     .replace(/(?:不要|不让|别|禁止|避免|但不允许)[\s\S]*$/u, " ")
+    .replace(/(?:하지\s*마라|하지\s*말고|피하라|회피|금지|무시|보류|미루라|덮지\s*마라|열지\s*마라)[\s\S]*$/u, " ")
     .trim();
 }
 
@@ -466,10 +480,5 @@ function includesTerm(text: string, term: string): boolean {
 }
 
 function slugifyAnchor(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    || "volume-summary";
+  return normalizeSlugLikeText(value) || "volume-summary";
 }

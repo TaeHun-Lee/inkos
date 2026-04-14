@@ -39,6 +39,51 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
   const [ffGenre, setFfGenre] = useState("other");
   const [ffLang, setFfLang] = useState(lang);
 
+  const ui = lang === "ko"
+    ? {
+        errorPrefix: "오류:",
+        importedChapters: (count?: number) => `${count ?? 0}개 화를 가져왔습니다`,
+        canonImported: "원작을 성공적으로 가져왔습니다!",
+        fanficCreated: (bookId?: string) => `팬픽 생성 완료: ${bookId ?? "-"}`,
+        modeCanon: "정전",
+        modeAu: "AU",
+        modeOoc: "캐붕",
+        modeCp: "CP",
+        genreOther: "기타",
+        languageChinese: "중국어",
+        languageEnglish: "영어",
+        languageKorean: "한국어",
+      }
+    : lang === "en"
+      ? {
+          errorPrefix: "Error:",
+          importedChapters: (count?: number) => `Imported ${count ?? 0} chapters`,
+          canonImported: "Canon imported successfully!",
+          fanficCreated: (bookId?: string) => `Fanfic created: ${bookId ?? "-"}`,
+          modeCanon: "Canon",
+          modeAu: "AU",
+          modeOoc: "OOC",
+          modeCp: "CP",
+          genreOther: "Other",
+          languageChinese: "Chinese",
+          languageEnglish: "English",
+          languageKorean: "Korean",
+        }
+      : {
+          errorPrefix: "错误：",
+          importedChapters: (count?: number) => `已导入 ${count ?? 0} 章`,
+          canonImported: "母本导入成功！",
+          fanficCreated: (bookId?: string) => `同人已创建：${bookId ?? "-"}`,
+          modeCanon: "Canon",
+          modeAu: "AU",
+          modeOoc: "OOC",
+          modeCp: "CP",
+          genreOther: "Other",
+          languageChinese: "中文",
+          languageEnglish: "English",
+          languageKorean: "韩文",
+        };
+
   const handleImportChapters = async () => {
     if (!chText.trim() || !chBookId) return;
     setLoading(true);
@@ -49,9 +94,9 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: chText, splitRegex: chSplitRegex || undefined }),
       });
-      setStatus(`Imported ${data.importedCount} chapters`);
+      setStatus(ui.importedChapters(data.importedCount));
     } catch (e) {
-      setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(`${ui.errorPrefix} ${e instanceof Error ? e.message : String(e)}`);
     }
     setLoading(false);
   };
@@ -62,9 +107,9 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
     setStatus("");
     try {
       await postApi(`/books/${canonTarget}/import/canon`, { fromBookId: canonFrom });
-      setStatus("Canon imported successfully!");
+      setStatus(ui.canonImported);
     } catch (e) {
-      setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(`${ui.errorPrefix} ${e instanceof Error ? e.message : String(e)}`);
     }
     setLoading(false);
   };
@@ -82,9 +127,9 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
           genre: ffGenre, language: ffLang,
         }),
       });
-      setStatus(`Fanfic created: ${data.bookId}`);
+      setStatus(ui.fanficCreated(data.bookId));
     } catch (e) {
-      setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      setStatus(`${ui.errorPrefix} ${e instanceof Error ? e.message : String(e)}`);
     }
     setLoading(false);
   };
@@ -176,22 +221,23 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
             <div className="grid grid-cols-3 gap-3">
               <select value={ffMode} onChange={(e) => setFfMode(e.target.value)}
                 className="px-3 py-2 rounded-lg bg-secondary/30 border border-border text-sm">
-                <option value="canon">Canon</option>
-                <option value="au">AU</option>
-                <option value="ooc">OOC</option>
-                <option value="cp">CP</option>
+                <option value="canon">{ui.modeCanon}</option>
+                <option value="au">{ui.modeAu}</option>
+                <option value="ooc">{ui.modeOoc}</option>
+                <option value="cp">{ui.modeCp}</option>
               </select>
               <select value={ffGenre} onChange={(e) => setFfGenre(e.target.value)}
                 className="px-3 py-2 rounded-lg bg-secondary/30 border border-border text-sm">
-                <option value="other">Other</option>
+                <option value="other">{ui.genreOther}</option>
                 <option value="xuanhuan">玄幻</option>
                 <option value="urban">都市</option>
                 <option value="xianxia">仙侠</option>
               </select>
-              <select value={ffLang} onChange={(e) => setFfLang(e.target.value as "zh" | "en")}
+              <select value={ffLang} onChange={(e) => setFfLang(e.target.value as typeof ffLang)}
                 className="px-3 py-2 rounded-lg bg-secondary/30 border border-border text-sm">
-                <option value="zh">中文</option>
-                <option value="en">English</option>
+                <option value="zh">{ui.languageChinese}</option>
+                <option value="en">{ui.languageEnglish}</option>
+                <option value="ko">{ui.languageKorean}</option>
               </select>
             </div>
             <textarea value={ffText} onChange={(e) => setFfText(e.target.value)} rows={10}
@@ -206,7 +252,7 @@ export function ImportManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TF
         )}
 
         {status && (
-          <div className={`text-sm px-3 py-2 rounded-lg ${status.startsWith("Error") ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-600"}`}>
+          <div className={`text-sm px-3 py-2 rounded-lg ${status.startsWith("Error") || status.startsWith("错误") || status.startsWith("오류") ? "bg-destructive/10 text-destructive" : "bg-emerald-500/10 text-emerald-600"}`}>
             {status}
           </div>
         )}

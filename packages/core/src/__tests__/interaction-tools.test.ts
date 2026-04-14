@@ -1,7 +1,8 @@
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import * as coreExports from "../index.js";
 import { createLogger, type LogSink } from "../index.js";
 import {
   buildChapterFileLookup,
@@ -10,10 +11,18 @@ import {
 
 let projectRoot: string;
 
+function createMockProjectConfig(language: "zh" | "en" | "ko" = "zh") {
+  return vi.fn(async () => ({ language }));
+}
+
 describe("interaction tools", () => {
   beforeAll(async () => {
     projectRoot = await mkdtemp(join(tmpdir(), "inkos-core-interaction-tools-"));
     await mkdir(join(projectRoot, "books", "harbor", "story"), { recursive: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("delegates writeNextChapter and reviseDraft to the pipeline", async () => {
@@ -61,6 +70,7 @@ describe("interaction tools", () => {
       loadChapterIndex: vi.fn(async () => []),
       saveChapterIndex: vi.fn(async () => undefined),
       listBooks: vi.fn(async () => ["harbor"]),
+      loadProjectConfig: createMockProjectConfig(),
     };
 
     const tools = createInteractionToolsFromDeps(pipeline, state);
@@ -121,6 +131,7 @@ describe("interaction tools", () => {
       loadChapterIndex: vi.fn(async () => []),
       saveChapterIndex: vi.fn(async () => undefined),
       listBooks: vi.fn(async () => ["harbor"]),
+      loadProjectConfig: createMockProjectConfig(),
     };
 
     const tools = createInteractionToolsFromDeps(pipeline, state);
@@ -133,6 +144,71 @@ describe("interaction tools", () => {
     }).__interaction?.events).toEqual([
       expect.objectContaining({ kind: "stage.changed", status: "planning", detail: "preparing chapter inputs" }),
       expect.objectContaining({ kind: "stage.changed", status: "writing", detail: "writing chapter draft" }),
+    ]);
+  });
+
+  it("captures Korean stage logs into interaction events", async () => {
+    const pipeline = {
+      config: {
+        logger: createLogger({
+          tag: "test",
+          sinks: [{
+            write() {},
+          }],
+        }),
+      },
+      writeNextChapter: vi.fn(async function (this: { config: { logger?: { info: (msg: string) => void } } }) {
+        this.config.logger?.info("단계: 기초 설정 심사 (1차)");
+        this.config.logger?.info("단계: 화 초안 작성");
+        this.config.logger?.info("단계: 초안 및 진실 파일 저장");
+        return {
+          chapterNumber: 5,
+          title: "Draft",
+          wordCount: 1000,
+          revised: false,
+          status: "ready-for-review" as const,
+          auditResult: { passed: true, issues: [], summary: "ok" },
+        };
+      }),
+      reviseDraft: vi.fn(async () => ({
+        chapterNumber: 3,
+        wordCount: 1200,
+        fixedIssues: [],
+        applied: true,
+        status: "ready-for-review" as const,
+      })),
+    };
+    const state = {
+      ensureControlDocuments: vi.fn(async () => {}),
+      bookDir: vi.fn((bookId: string) => join(projectRoot, "books", bookId)),
+      loadBookConfig: vi.fn(async () => ({
+        id: "harbor",
+        title: "Harbor",
+        platform: "other" as const,
+        genre: "other",
+        status: "outlining" as const,
+        targetChapters: 200,
+        chapterWordCount: 3000,
+        createdAt: "2026-04-10T00:00:00.000Z",
+        updatedAt: "2026-04-10T00:00:00.000Z",
+      })),
+      loadChapterIndex: vi.fn(async () => []),
+      saveChapterIndex: vi.fn(async () => undefined),
+      listBooks: vi.fn(async () => ["harbor"]),
+      loadProjectConfig: createMockProjectConfig(),
+    };
+
+    const tools = createInteractionToolsFromDeps(pipeline, state);
+    const result = await tools.writeNextChapter("harbor");
+
+    expect((result as {
+      __interaction?: {
+        events?: ReadonlyArray<{ kind: string; status: string; detail?: string }>;
+      };
+    }).__interaction?.events).toEqual([
+      expect.objectContaining({ kind: "stage.changed", status: "planning", detail: "기초 설정 심사 (1차)" }),
+      expect.objectContaining({ kind: "stage.changed", status: "writing", detail: "화 초안 작성" }),
+      expect.objectContaining({ kind: "stage.changed", status: "persisting", detail: "초안 및 진실 파일 저장" }),
     ]);
   });
 
@@ -172,6 +248,7 @@ describe("interaction tools", () => {
         loadChapterIndex: vi.fn(async () => []),
         saveChapterIndex: vi.fn(async () => undefined),
         listBooks: vi.fn(async () => ["harbor"]),
+        loadProjectConfig: createMockProjectConfig(),
       },
     );
 
@@ -220,6 +297,7 @@ describe("interaction tools", () => {
       loadChapterIndex: vi.fn(async () => []),
       saveChapterIndex: vi.fn(async () => undefined),
       listBooks: vi.fn(async () => []),
+      loadProjectConfig: createMockProjectConfig(),
     };
 
     const tools = createInteractionToolsFromDeps(pipeline, state);
@@ -265,5 +343,153 @@ describe("interaction tools", () => {
     expect(lookup.get(1)).toBe("0001_First.md");
     expect(lookup.get(2)).toBe("0002_Second.md");
     expect(lookup.size).toBe(2);
+  });
+});
+
+describe("Korean localization", () => {
+  it("developBookDraft fallback returns Korean when draft language is ko", async () => {
+    const tools = createInteractionToolsFromDeps(
+      { writeNextChapter: vi.fn(), reviseDraft: vi.fn() },
+      {
+        ensureControlDocuments: vi.fn(async () => {}),
+        bookDir: vi.fn(() => "/tmp"),
+        loadBookConfig: vi.fn(async () => ({
+          id: "test",
+          title: "Test",
+          platform: "other" as const,
+          genre: "other",
+          status: "outlining" as const,
+          targetChapters: 20,
+          chapterWordCount: 3000,
+          createdAt: "2026-04-10T00:00:00.000Z",
+          updatedAt: "2026-04-10T00:00:00.000Z",
+        })),
+        loadChapterIndex: vi.fn(async () => []),
+        saveChapterIndex: vi.fn(async () => undefined),
+        listBooks: vi.fn(async () => []),
+        loadProjectConfig: createMockProjectConfig(),
+      },
+    );
+
+    const result = await tools.developBookDraft("한국어 소설을 쓰고 싶어요", {
+      concept: "한국어 소설",
+      language: "ko",
+      readyToCreate: false,
+    });
+    const responseText = (result as any).__interaction?.responseText;
+    expect(responseText).toContain("방향");
+    expect(responseText).not.toContain("收住");
+  });
+
+  it("createBook returns Korean responseText when language is ko", async () => {
+    const initBook = vi.fn(async () => {});
+    const tools = createInteractionToolsFromDeps(
+      { writeNextChapter: vi.fn(), reviseDraft: vi.fn(), initBook },
+      {
+        ensureControlDocuments: vi.fn(async () => {}),
+        bookDir: vi.fn(() => "/tmp"),
+        loadBookConfig: vi.fn(async () => ({
+          id: "test",
+          title: "Test",
+          platform: "other" as const,
+          genre: "other",
+          status: "outlining" as const,
+          targetChapters: 20,
+          chapterWordCount: 3000,
+          createdAt: "2026-04-10T00:00:00.000Z",
+          updatedAt: "2026-04-10T00:00:00.000Z",
+        })),
+        loadChapterIndex: vi.fn(async () => []),
+        saveChapterIndex: vi.fn(async () => undefined),
+        listBooks: vi.fn(async () => []),
+        loadProjectConfig: createMockProjectConfig(),
+      },
+    );
+
+    const result = await tools.createBook({
+      title: "회귀자의 장부",
+      genre: "fantasy",
+      platform: "other",
+      targetChapters: 100,
+      chapterWordCount: 3000,
+      language: "ko",
+    });
+    const responseText = (result as any).__interaction?.responseText;
+    expect(responseText).toContain("생성했습니다");
+    expect(responseText).toContain("회귀자의 장부");
+    expect((result as { bookId: string }).bookId).toBe("회귀자의-장부");
+  });
+
+  it("chat fallback uses project Korean when no active book is bound", async () => {
+    const tools = createInteractionToolsFromDeps(
+      { writeNextChapter: vi.fn(), reviseDraft: vi.fn() },
+      {
+        ensureControlDocuments: vi.fn(async () => {}),
+        bookDir: vi.fn(() => "/tmp"),
+        loadBookConfig: vi.fn(async () => {
+          throw new Error("no active book");
+        }),
+        loadChapterIndex: vi.fn(async () => []),
+        saveChapterIndex: vi.fn(async () => undefined),
+        listBooks: vi.fn(async () => []),
+        loadProjectConfig: createMockProjectConfig("ko"),
+      },
+    );
+
+    const result = await tools.chat?.("안녕", { automationMode: "manual" });
+    expect((result as any).__interaction?.responseText).toBe("여기 있습니다. 아직 활성 작품은 없습니다.");
+  });
+
+  it("chat prompt uses project Korean when no active book is bound", async () => {
+    const chatCompletion = vi.spyOn(coreExports, "chatCompletion").mockResolvedValue({
+      content: "짧게 답합니다.",
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    });
+    const tools = createInteractionToolsFromDeps(
+      {
+        config: {
+          client: {
+            provider: "openai",
+            apiFormat: "chat",
+            stream: false,
+            defaults: {
+              temperature: 0.7,
+              maxTokens: 240,
+              thinkingBudget: 0,
+              maxTokensCap: null,
+            },
+          } as any,
+          model: "test-model",
+        },
+        writeNextChapter: vi.fn(),
+        reviseDraft: vi.fn(),
+      },
+      {
+        ensureControlDocuments: vi.fn(async () => {}),
+        bookDir: vi.fn(() => "/tmp"),
+        loadBookConfig: vi.fn(async () => {
+          throw new Error("no active book");
+        }),
+        loadChapterIndex: vi.fn(async () => []),
+        saveChapterIndex: vi.fn(async () => undefined),
+        listBooks: vi.fn(async () => []),
+        loadProjectConfig: createMockProjectConfig("ko"),
+      },
+    );
+
+    const result = await tools.chat?.("안녕", { automationMode: "manual" });
+
+    expect(chatCompletion).toHaveBeenCalledWith(
+      expect.anything(),
+      "test-model",
+      expect.arrayContaining([
+        expect.objectContaining({
+          role: "system",
+          content: expect.stringContaining("Respond conversationally and briefly in Korean."),
+        }),
+      ]),
+      expect.anything(),
+    );
+    expect((result as any).__interaction?.responseText).toBe("짧게 답합니다.");
   });
 });

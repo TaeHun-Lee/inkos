@@ -48,7 +48,7 @@ export function TruthFiles({ bookId, nav, theme, t }: { bookId: string; nav: Nav
       setEditMode(false);
       refetchFile();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to save");
+      alert(e instanceof Error ? e.message : t("common.error"));
     } finally {
       setSavingEdit(false);
     }
@@ -100,7 +100,7 @@ export function TruthFiles({ bookId, nav, theme, t }: { bookId: string; nav: Nav
                       className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md ${c.btnSecondary}`}
                     >
                       <X size={14} />
-                      Cancel
+                      {t("truth.cancel")}
                     </button>
                     <button
                       onClick={handleSaveEdit}
@@ -117,7 +117,7 @@ export function TruthFiles({ bookId, nav, theme, t }: { bookId: string; nav: Nav
                     className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md ${c.btnSecondary}`}
                   >
                     <Pencil size={14} />
-                    Edit
+                    {t("truth.edit")}
                   </button>
                 )}
               </div>

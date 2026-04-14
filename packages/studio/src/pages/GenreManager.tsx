@@ -1,7 +1,7 @@
 import { fetchJson, useApi, postApi } from "../hooks/use-api";
 import { useState } from "react";
 import type { Theme } from "../hooks/use-theme";
-import type { TFunction } from "../hooks/use-i18n";
+import type { StudioLanguage, TFunction } from "../hooks/use-i18n";
 import { useI18n } from "../hooks/use-i18n";
 import { useColors } from "../hooks/use-colors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -11,7 +11,7 @@ interface GenreInfo {
   readonly id: string;
   readonly name: string;
   readonly source: "project" | "builtin";
-  readonly language: "zh" | "en";
+  readonly language: StudioLanguage;
 }
 
 interface GenreDetail {
@@ -33,7 +33,7 @@ interface GenreDetail {
 interface GenreFormData {
   readonly id: string;
   readonly name: string;
-  readonly language: "zh" | "en";
+  readonly language: StudioLanguage;
   readonly chapterTypes: string;
   readonly fatigueWords: string;
   readonly numericalSystem: boolean;
@@ -68,6 +68,7 @@ function GenreForm({
   isEdit,
   c,
   t,
+  lang,
 }: {
   readonly form: GenreFormData;
   readonly onChange: (next: GenreFormData) => void;
@@ -76,15 +77,46 @@ function GenreForm({
   readonly isEdit: boolean;
   readonly c: ReturnType<typeof useColors>;
   readonly t: TFunction;
+  readonly lang: StudioLanguage;
 }) {
   const set = <K extends keyof GenreFormData>(key: K, value: GenreFormData[K]) =>
     onChange({ ...form, [key]: value });
+
+  const ui = lang === "ko"
+    ? {
+        idLabel: "ID",
+        nameLabel: "이름",
+        languageLabel: "언어",
+        chapterTypesLabel: "화 유형(쉼표 구분)",
+        fatigueWordsLabel: "피로 단어(쉼표 구분)",
+        pacingRuleLabel: "페이싱 규칙",
+        rulesLabel: "규칙(Markdown)",
+      }
+    : lang === "en"
+      ? {
+          idLabel: "ID",
+          nameLabel: "Name",
+          languageLabel: "Language",
+          chapterTypesLabel: "Chapter Types (comma-separated)",
+          fatigueWordsLabel: "Fatigue Words (comma-separated)",
+          pacingRuleLabel: "Pacing Rule",
+          rulesLabel: "Rules (Markdown)",
+        }
+      : {
+          idLabel: "ID",
+          nameLabel: "Name",
+          languageLabel: "Language",
+          chapterTypesLabel: "Chapter Types (comma-separated)",
+          fatigueWordsLabel: "Fatigue Words (comma-separated)",
+          pacingRuleLabel: "Pacing Rule",
+          rulesLabel: "Rules (Markdown)",
+        };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="text-xs text-muted-foreground uppercase tracking-wide">ID</label>
+          <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.idLabel}</label>
           <input
             type="text"
             value={form.id}
@@ -94,7 +126,7 @@ function GenreForm({
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground uppercase tracking-wide">Name</label>
+          <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.nameLabel}</label>
           <input
             type="text"
             value={form.name}
@@ -105,21 +137,20 @@ function GenreForm({
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground uppercase tracking-wide">Language</label>
+        <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.languageLabel}</label>
         <select
           value={form.language}
-          onChange={(e) => set("language", e.target.value as "zh" | "en")}
+          onChange={(e) => set("language", e.target.value as StudioLanguage)}
           className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
         >
           <option value="zh">zh</option>
           <option value="en">en</option>
+          <option value="ko">ko</option>
         </select>
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground uppercase tracking-wide">
-          Chapter Types (comma-separated)
-        </label>
+        <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.chapterTypesLabel}</label>
         <input
           type="text"
           value={form.chapterTypes}
@@ -129,9 +160,7 @@ function GenreForm({
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground uppercase tracking-wide">
-          Fatigue Words (comma-separated)
-        </label>
+        <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.fatigueWordsLabel}</label>
         <input
           type="text"
           value={form.fatigueWords}
@@ -147,7 +176,7 @@ function GenreForm({
             checked={form.numericalSystem}
             onChange={(e) => set("numericalSystem", e.target.checked)}
           />
-          Numerical System
+          {t("genre.numericalSystem")}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -155,7 +184,7 @@ function GenreForm({
             checked={form.powerScaling}
             onChange={(e) => set("powerScaling", e.target.checked)}
           />
-          Power Scaling
+          {t("genre.powerScaling")}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -163,12 +192,12 @@ function GenreForm({
             checked={form.eraResearch}
             onChange={(e) => set("eraResearch", e.target.checked)}
           />
-          Era Research
+          {t("genre.eraResearch")}
         </label>
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground uppercase tracking-wide">Pacing Rule</label>
+        <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.pacingRuleLabel}</label>
         <input
           type="text"
           value={form.pacingRule}
@@ -178,7 +207,7 @@ function GenreForm({
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground uppercase tracking-wide">Rules (Markdown)</label>
+        <label className="text-xs text-muted-foreground uppercase tracking-wide">{ui.rulesLabel}</label>
         <textarea
           value={form.body}
           onChange={(e) => set("body", e.target.value)}
@@ -212,6 +241,45 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
   const [form, setForm] = useState<GenreFormData>(EMPTY_FORM);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
+  const ui = lang === "ko"
+    ? {
+        copied: (id: string) => `${id} 장르를 프로젝트 genres/ 로 복사했습니다.`,
+        createFailed: "장르 생성 실패",
+        updateFailed: "장르 업데이트 실패",
+        deleteFailed: "장르 삭제 실패",
+        createButton: "장르 만들기",
+        createTitle: "새 장르 만들기",
+        editTitle: (id: string) => `편집: ${id}`,
+        detailNumerical: "수치",
+        detailPower: "전투력",
+        detailEra: "시대",
+      }
+    : lang === "en"
+      ? {
+          copied: (id: string) => `Copied ${id} to project genres/`,
+          createFailed: "Failed to create genre",
+          updateFailed: "Failed to update genre",
+          deleteFailed: "Failed to delete genre",
+          createButton: "Create Genre",
+          createTitle: "Create New Genre",
+          editTitle: (id: string) => `Edit: ${id}`,
+          detailNumerical: "Numerical",
+          detailPower: "Power",
+          detailEra: "Era",
+        }
+      : {
+          copied: (id: string) => `Copied ${id} to project genres/`,
+          createFailed: "Failed to create genre",
+          updateFailed: "Failed to update genre",
+          deleteFailed: "Failed to delete genre",
+          createButton: "Create Genre",
+          createTitle: "Create New Genre",
+          editTitle: (id: string) => `Edit: ${id}`,
+          detailNumerical: "Numerical",
+          detailPower: "Power",
+          detailEra: "Era",
+        };
+
   // Only show genres matching current language, plus custom project genres
   const filteredGenres = data?.genres.filter((g) => g.language === lang || g.source === "project") ?? [];
   const validSelected = selected && filteredGenres.some((g) => g.id === selected) ? selected : null;
@@ -221,12 +289,12 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
 
   const handleCopy = async (id: string) => {
     await postApi(`/genres/${id}/copy`);
-    alert(`Copied ${id} to project genres/`);
+    alert(ui.copied(id));
     refetch();
   };
 
   const openCreateForm = () => {
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, language: lang });
     setFormMode("create");
   };
 
@@ -235,7 +303,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
     setForm({
       id: detail.profile.id,
       name: detail.profile.name,
-      language: detail.profile.language as "zh" | "en",
+      language: detail.profile.language as StudioLanguage,
       chapterTypes: detail.profile.chapterTypes.join(", "),
       fatigueWords: detail.profile.fatigueWords.join(", "),
       numericalSystem: detail.profile.numericalSystem,
@@ -268,7 +336,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
       setFormMode("hidden");
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to create genre");
+      alert(e instanceof Error ? e.message : ui.createFailed);
     }
   };
 
@@ -296,7 +364,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
       setFormMode("hidden");
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to update genre");
+      alert(e instanceof Error ? e.message : ui.updateFailed);
     }
   };
 
@@ -308,7 +376,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
       setSelected(null);
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to delete genre");
+      alert(e instanceof Error ? e.message : ui.deleteFailed);
     }
   };
 
@@ -327,14 +395,14 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
           className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md ${c.btnPrimary}`}
         >
           <Plus size={16} />
-          Create Genre
+          {ui.createButton}
         </button>
       </div>
 
       {formMode !== "hidden" && (
         <div className={`border ${c.cardStatic} rounded-lg p-6`}>
           <h2 className="text-lg font-medium mb-4">
-            {formMode === "create" ? "Create New Genre" : `Edit: ${form.id}`}
+            {formMode === "create" ? ui.createTitle : ui.editTitle(form.id)}
           </h2>
           <GenreForm
             form={form}
@@ -344,6 +412,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
             isEdit={formMode === "edit"}
             c={c}
             t={t}
+            lang={lang}
           />
         </div>
       )}
@@ -376,9 +445,9 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
                   <h2 className="text-xl font-medium">{detail.profile.name}</h2>
                   <div className="text-sm text-muted-foreground mt-1">
                     {detail.profile.id} · {detail.profile.language} ·
-                    {detail.profile.numericalSystem ? " Numerical" : ""}
-                    {detail.profile.powerScaling ? " Power" : ""}
-                    {detail.profile.eraResearch ? " Era" : ""}
+                    {detail.profile.numericalSystem ? ` ${ui.detailNumerical}` : ""}
+                    {detail.profile.powerScaling ? ` ${ui.detailPower}` : ""}
+                    {detail.profile.eraResearch ? ` ${ui.detailEra}` : ""}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -387,7 +456,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
                     className={`flex items-center gap-1.5 px-3 py-1.5 text-sm ${c.btnSecondary} rounded-md`}
                   >
                     <Pencil size={14} />
-                    Edit
+                    {t("genre.editGenre")}
                   </button>
                   {selectedGenre?.source === "project" && (
                     <button
@@ -408,7 +477,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
               </div>
 
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Chapter Types</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">{t("genre.chapterTypes")}</div>
                 <div className="flex gap-2 flex-wrap">
                   {detail.profile.chapterTypes.map((ct) => (
                     <span key={ct} className="px-2 py-1 text-xs bg-secondary rounded">{ct}</span>
@@ -417,7 +486,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
               </div>
 
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Fatigue Words</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">{t("genre.fatigueWords")}</div>
                 <div className="flex gap-2 flex-wrap">
                   {detail.profile.fatigueWords.slice(0, 15).map((w) => (
                     <span key={w} className="px-2 py-1 text-xs bg-secondary rounded">{w}</span>
@@ -429,12 +498,12 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
               </div>
 
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Pacing</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">{t("genre.pacingRule")}</div>
                 <div className="text-sm">{detail.profile.pacingRule || "—"}</div>
               </div>
 
               <div>
-                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">Rules</div>
+                <div className="text-xs text-muted-foreground uppercase tracking-wide mb-2">{t("genre.rules")}</div>
                 <pre className="text-sm leading-relaxed whitespace-pre-wrap font-mono text-foreground/80 bg-muted/30 p-4 rounded-md max-h-[300px] overflow-y-auto">
                   {detail.body || "—"}
                 </pre>
@@ -442,7 +511,7 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
             </div>
           ) : (
             <div className="text-muted-foreground text-sm italic flex items-center justify-center h-full">
-              Select a genre to view details
+              {t("genre.selectHint")}
             </div>
           )}
         </div>
@@ -450,10 +519,10 @@ export function GenreManager({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFu
 
       <ConfirmDialog
         open={confirmDeleteOpen}
-        title="Delete Genre"
-        message={`Delete genre "${validSelected}"?`}
-        confirmLabel={t("common.delete") ?? "Delete"}
-        cancelLabel={t("genre.cancel") ?? "Cancel"}
+        title={t("genre.deleteGenre")}
+        message={validSelected ? `${t("genre.confirmDelete")}\n\n"${validSelected}"` : t("genre.confirmDelete")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("genre.cancel")}
         variant="danger"
         onConfirm={() => void handleDelete()}
         onCancel={() => setConfirmDeleteOpen(false)}

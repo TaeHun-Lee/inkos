@@ -1,16 +1,15 @@
 import { useApi } from "./use-api";
 
-type Lang = "zh" | "en";
+type BaseLang = "zh" | "en";
+
+export type StudioLanguage = BaseLang | "ko";
 
 const strings = {
-  // Header
   "nav.books": { zh: "书籍", en: "Books" },
   "nav.newBook": { zh: "新建书籍", en: "New Book" },
   "nav.config": { zh: "配置", en: "Config" },
   "nav.connected": { zh: "已连接", en: "Connected" },
   "nav.disconnected": { zh: "未连接", en: "Disconnected" },
-
-  // Dashboard
   "dash.title": { zh: "书籍列表", en: "Books" },
   "dash.noBooks": { zh: "还没有书", en: "No books yet" },
   "dash.createFirst": { zh: "创建第一本书开始写作", en: "Create your first book to get started" },
@@ -20,8 +19,6 @@ const strings = {
   "dash.chapters": { zh: "章", en: "chapters" },
   "dash.recentEvents": { zh: "最近事件", en: "Recent Events" },
   "dash.writingProgress": { zh: "写作进度", en: "Writing Progress" },
-
-  // Book Detail
   "book.writeNext": { zh: "写下一章", en: "Write Next" },
   "book.draftOnly": { zh: "仅草稿", en: "Draft Only" },
   "book.approveAll": { zh: "全部通过", en: "Approve All" },
@@ -30,8 +27,6 @@ const strings = {
   "book.approve": { zh: "通过", en: "Approve" },
   "book.reject": { zh: "驳回", en: "Reject" },
   "book.words": { zh: "字", en: "words" },
-
-  // Chapter Reader
   "reader.backToList": { zh: "返回列表", en: "Back to List" },
   "reader.approve": { zh: "通过", en: "Approve" },
   "reader.reject": { zh: "驳回", en: "Reject" },
@@ -39,8 +34,6 @@ const strings = {
   "reader.characters": { zh: "字符", en: "characters" },
   "reader.edit": { zh: "编辑", en: "Edit" },
   "reader.preview": { zh: "预览", en: "Preview" },
-
-  // Book Create
   "create.title": { zh: "创建书籍", en: "Create Book" },
   "create.bookTitle": { zh: "书名", en: "Title" },
   "create.language": { zh: "语言", en: "Language" },
@@ -52,30 +45,22 @@ const strings = {
   "create.titleRequired": { zh: "请输入书名", en: "Title is required" },
   "create.genreRequired": { zh: "请选择题材", en: "Genre is required" },
   "create.placeholder": { zh: "请输入书名...", en: "Book title..." },
-
-  // Analytics
   "analytics.title": { zh: "数据分析", en: "Analytics" },
   "analytics.totalChapters": { zh: "总章数", en: "Total Chapters" },
   "analytics.totalWords": { zh: "总字数", en: "Total Words" },
   "analytics.avgWords": { zh: "平均字数/章", en: "Avg Words/Chapter" },
   "analytics.statusDist": { zh: "状态分布", en: "Status Distribution" },
-
-  // Breadcrumb
   "bread.books": { zh: "书籍", en: "Books" },
   "bread.newBook": { zh: "新建书籍", en: "New Book" },
   "bread.config": { zh: "配置", en: "Config" },
   "bread.home": { zh: "首页", en: "Home" },
   "bread.chapter": { zh: "第{n}章", en: "Chapter {n}" },
-
-  // Config
   "config.title": { zh: "项目配置", en: "Project Config" },
   "config.project": { zh: "项目名", en: "Project" },
   "config.language": { zh: "语言", en: "Language" },
   "config.provider": { zh: "提供方", en: "Provider" },
   "config.model": { zh: "模型", en: "Model" },
   "config.editHint": { zh: "通过 CLI 编辑配置：", en: "Edit via CLI:" },
-
-  // Sidebar
   "nav.system": { zh: "系统", en: "System" },
   "nav.daemon": { zh: "守护进程", en: "Daemon" },
   "nav.logs": { zh: "日志", en: "Logs" },
@@ -87,8 +72,6 @@ const strings = {
   "nav.import": { zh: "导入", en: "Import" },
   "nav.radar": { zh: "市场雷达", en: "Radar" },
   "nav.doctor": { zh: "环境诊断", en: "Doctor" },
-
-  // Book Detail extras
   "book.deleteBook": { zh: "删除书籍", en: "Delete Book" },
   "book.confirmDelete": { zh: "确认删除此书及所有章节？", en: "Delete this book and all chapters?" },
   "book.settings": { zh: "书籍设置", en: "Book Settings" },
@@ -115,8 +98,6 @@ const strings = {
   "book.statusCompleted": { zh: "已完成", en: "Completed" },
   "book.statusDropped": { zh: "已放弃", en: "Dropped" },
   "book.truthFiles": { zh: "真相文件", en: "Truth Files" },
-
-  // Style
   "style.title": { zh: "文风分析", en: "Style Analyzer" },
   "style.sourceName": { zh: "来源名称", en: "Source Name" },
   "style.sourceExample": { zh: "如：参考小说", en: "e.g. Reference Novel" },
@@ -135,8 +116,6 @@ const strings = {
   "style.selectBook": { zh: "选择书籍...", en: "Select book..." },
   "style.importGuide": { zh: "导入文风指南", en: "Import Style Guide" },
   "style.emptyHint": { zh: "粘贴文本并点击分析查看文风档案", en: "Paste text and click Analyze to see style profile" },
-
-  // Import
   "import.title": { zh: "导入工具", en: "Import Tools" },
   "import.chapters": { zh: "导入章节", en: "Import Chapters" },
   "import.canon": { zh: "导入母本", en: "Import Canon" },
@@ -150,15 +129,11 @@ const strings = {
   "import.pasteMaterial": { zh: "粘贴原作文本/设定/角色资料...", en: "Paste source material..." },
   "import.importing": { zh: "导入中...", en: "Importing..." },
   "import.creating": { zh: "创建中...", en: "Creating..." },
-
-  // Radar
   "radar.title": { zh: "市场雷达", en: "Market Radar" },
   "radar.scan": { zh: "扫描市场", en: "Scan Market" },
   "radar.scanning": { zh: "扫描中...", en: "Scanning..." },
   "radar.summary": { zh: "市场概要", en: "Market Summary" },
   "radar.emptyHint": { zh: "点击「扫描市场」分析当前趋势和机会", en: "Click \"Scan Market\" to analyze trends and opportunities" },
-
-  // Doctor
   "doctor.title": { zh: "环境诊断", en: "Environment Check" },
   "doctor.recheck": { zh: "重新检查", en: "Re-check" },
   "doctor.inkosJson": { zh: "inkos.json 配置", en: "inkos.json configuration" },
@@ -170,8 +145,6 @@ const strings = {
   "doctor.failed": { zh: "失败", en: "Failed" },
   "doctor.allPassed": { zh: "所有检查通过 — 环境健康", en: "All checks passed — environment is healthy" },
   "doctor.someFailed": { zh: "部分检查失败 — 请查看配置", en: "Some checks failed — review configuration" },
-
-  // Genre extras
   "genre.createNew": { zh: "创建新题材", en: "Create New Genre" },
   "genre.editGenre": { zh: "编辑", en: "Edit" },
   "genre.deleteGenre": { zh: "删除", en: "Delete" },
@@ -189,8 +162,6 @@ const strings = {
   "genre.selectHint": { zh: "选择题材查看详情", en: "Select a genre to view details" },
   "genre.commaSeparated": { zh: "逗号分隔", en: "comma-separated" },
   "genre.rulesMd": { zh: "规则（Markdown）", en: "Rules (Markdown)" },
-
-  // Config extras
   "config.modelRouting": { zh: "模型路由", en: "Model Routing" },
   "config.agent": { zh: "代理", en: "Agent" },
   "config.baseUrl": { zh: "基础 URL", en: "Base URL" },
@@ -203,8 +174,6 @@ const strings = {
   "config.edit": { zh: "编辑", en: "Edit" },
   "config.enabled": { zh: "启用", en: "Enabled" },
   "config.disabled": { zh: "禁用", en: "Disabled" },
-
-  // Truth Files extras
   "truth.title": { zh: "真相文件", en: "Truth Files" },
   "truth.edit": { zh: "编辑", en: "Edit" },
   "truth.chars": { zh: "字", en: "chars" },
@@ -216,17 +185,11 @@ const strings = {
   "truth.notFound": { zh: "文件未找到", en: "File not found" },
   "truth.selectFile": { zh: "选择文件查看内容", en: "Select a file to view" },
   "truth.selectHint": { zh: "选择文件查看内容", en: "Select a file to view" },
-
-  // Dashboard
   "dash.subtitle": { zh: "管理你的文学宇宙和 AI 辅助草稿。", en: "Manage your literary universe and AI-assisted drafts." },
-
-  // Chapter Reader extras
   "reader.openingManuscript": { zh: "打开书稿中...", en: "Opening manuscript..." },
   "reader.manuscriptPage": { zh: "书稿页", en: "Manuscript Page" },
   "reader.minRead": { zh: "分钟阅读", en: "min read" },
   "reader.endOfChapter": { zh: "本章完", en: "End of Chapter" },
-
-  // Daemon Control
   "daemon.title": { zh: "守护进程控制", en: "Daemon Control" },
   "daemon.running": { zh: "运行中", en: "Running" },
   "daemon.stopped": { zh: "已停止", en: "Stopped" },
@@ -237,18 +200,13 @@ const strings = {
   "daemon.waitingEvents": { zh: "等待事件...", en: "Waiting for events..." },
   "daemon.startHint": { zh: "启动守护进程查看事件", en: "Start the daemon to see events" },
   "daemon.eventLog": { zh: "事件日志", en: "Event Log" },
-
-  // Config extras (labels)
   "config.temperature": { zh: "温度", en: "Temperature" },
   "config.maxTokens": { zh: "最大令牌数", en: "Max Tokens" },
   "config.stream": { zh: "流式输出", en: "Stream" },
   "config.chinese": { zh: "中文", en: "Chinese" },
   "config.english": { zh: "英文", en: "English" },
-
-  // BookCreate extras
+  "config.korean": { zh: "韩文", en: "Korean" },
   "create.platform": { zh: "平台", en: "Platform" },
-
-  // Common
   "common.save": { zh: "保存", en: "Save" },
   "common.cancel": { zh: "取消", en: "Cancel" },
   "common.delete": { zh: "删除", en: "Delete" },
@@ -274,11 +232,246 @@ const strings = {
 export type StringKey = keyof typeof strings;
 export type TFunction = (key: StringKey) => string;
 
+const koreanStrings = {
+  "nav.books": "책",
+  "nav.newBook": "새 책",
+  "nav.config": "설정",
+  "nav.connected": "연결됨",
+  "nav.disconnected": "연결 안 됨",
+  "dash.title": "책 목록",
+  "dash.noBooks": "아직 책이 없습니다",
+  "dash.createFirst": "첫 번째 책을 만들어 집필을 시작하세요",
+  "dash.writeNext": "다음 화 쓰기",
+  "dash.writing": "집필 중...",
+  "dash.stats": "통계",
+  "dash.chapters": "화",
+  "dash.recentEvents": "최근 이벤트",
+  "dash.writingProgress": "집필 진행 상황",
+  "book.writeNext": "다음 화 쓰기",
+  "book.draftOnly": "초안만",
+  "book.approveAll": "전체 승인",
+  "book.analytics": "분석",
+  "book.noChapters": "아직 화가 없습니다. \"다음 화 쓰기\"를 눌러 시작하세요.",
+  "book.approve": "승인",
+  "book.reject": "반려",
+  "book.words": "자",
+  "reader.backToList": "목록으로",
+  "reader.approve": "승인",
+  "reader.reject": "반려",
+  "reader.chapterList": "화 목록",
+  "reader.characters": "자",
+  "reader.edit": "편집",
+  "reader.preview": "미리보기",
+  "create.title": "책 만들기",
+  "create.bookTitle": "제목",
+  "create.language": "언어",
+  "create.genre": "장르",
+  "create.wordsPerChapter": "화당 분량",
+  "create.targetChapters": "목표 화 수",
+  "create.creating": "생성 중...",
+  "create.submit": "책 만들기",
+  "create.titleRequired": "제목을 입력하세요",
+  "create.genreRequired": "장르를 선택하세요",
+  "create.placeholder": "책 제목을 입력하세요...",
+  "analytics.title": "분석",
+  "analytics.totalChapters": "총 화 수",
+  "analytics.totalWords": "총 분량",
+  "analytics.avgWords": "평균 분량/화",
+  "analytics.statusDist": "상태 분포",
+  "bread.books": "책",
+  "bread.newBook": "새 책",
+  "bread.config": "설정",
+  "bread.home": "홈",
+  "bread.chapter": "{n}화",
+  "config.title": "프로젝트 설정",
+  "config.project": "프로젝트",
+  "config.language": "언어",
+  "config.provider": "제공자",
+  "config.model": "모델",
+  "config.editHint": "CLI에서 수정:",
+  "nav.system": "시스템",
+  "nav.daemon": "데몬",
+  "nav.logs": "로그",
+  "nav.running": "실행 중",
+  "nav.agentOnline": "에이전트 온라인",
+  "nav.agentOffline": "에이전트 오프라인",
+  "nav.tools": "도구",
+  "nav.style": "문체",
+  "nav.import": "가져오기",
+  "nav.radar": "레이더",
+  "nav.doctor": "진단",
+  "book.deleteBook": "책 삭제",
+  "book.confirmDelete": "이 책과 모든 화를 삭제하시겠습니까?",
+  "book.settings": "책 설정",
+  "book.status": "상태",
+  "book.drafting": "초안 작성 중...",
+  "book.pipelineWriting": "백그라운드에서 집필 중입니다. 완료되면 이 페이지가 자동으로 새로고침됩니다.",
+  "book.pipelineDrafting": "백그라운드에서 초안을 생성 중입니다. 완료되면 이 페이지가 자동으로 새로고침됩니다.",
+  "book.pipelineFailed": "백그라운드 작업 실패",
+  "book.save": "저장",
+  "book.saving": "저장 중...",
+  "book.rewrite": "재작성",
+  "book.audit": "감사",
+  "book.export": "내보내기",
+  "book.approvedOnly": "승인본만",
+  "book.manuscriptTitle": "원고 제목",
+  "book.curate": "작업",
+  "book.spotFix": "스팟 수정",
+  "book.polish": "다듬기",
+  "book.rework": "재작업",
+  "book.antiDetect": "반감지",
+  "book.statusActive": "진행 중",
+  "book.statusPaused": "일시정지",
+  "book.statusOutlining": "구상 중",
+  "book.statusCompleted": "완료",
+  "book.statusDropped": "중단",
+  "book.truthFiles": "진실 파일",
+  "style.title": "문체 분석기",
+  "style.sourceName": "출처 이름",
+  "style.sourceExample": "예: 참고 소설",
+  "style.textSample": "텍스트 샘플",
+  "style.pasteHint": "문체 분석용 참고 텍스트를 붙여 넣으세요...",
+  "style.analyze": "분석",
+  "style.analyzing": "분석 중...",
+  "style.results": "분석 결과",
+  "style.avgSentence": "평균 문장 길이",
+  "style.vocabDiversity": "어휘 다양성",
+  "style.avgParagraph": "평균 문단 길이",
+  "style.sentenceStdDev": "문장 길이 표준편차",
+  "style.topPatterns": "주요 패턴",
+  "style.rhetoricalFeatures": "수사적 특징",
+  "style.importToBook": "책으로 가져오기",
+  "style.selectBook": "책 선택...",
+  "style.importGuide": "문체 가이드 가져오기",
+  "style.emptyHint": "텍스트를 붙여 넣고 분석을 눌러 문체 프로필을 확인하세요",
+  "import.title": "가져오기 도구",
+  "import.chapters": "화 가져오기",
+  "import.canon": "원작 가져오기",
+  "import.fanfic": "팬픽",
+  "import.selectTarget": "대상 책 선택...",
+  "import.splitRegex": "분할 정규식(선택)",
+  "import.pasteChapters": "화 텍스트를 붙여 넣으세요...",
+  "import.selectSource": "원본(부모) 선택...",
+  "import.selectDerivative": "대상(파생) 선택...",
+  "import.fanficTitle": "팬픽 제목",
+  "import.pasteMaterial": "원작 텍스트/설정/캐릭터 자료를 붙여 넣으세요...",
+  "import.importing": "가져오는 중...",
+  "import.creating": "생성 중...",
+  "radar.title": "시장 레이더",
+  "radar.scan": "시장 스캔",
+  "radar.scanning": "스캔 중...",
+  "radar.summary": "시장 요약",
+  "radar.emptyHint": "\"시장 스캔\"을 눌러 현재 트렌드와 기회를 분석하세요",
+  "doctor.title": "환경 진단",
+  "doctor.recheck": "다시 확인",
+  "doctor.inkosJson": "inkos.json 설정",
+  "doctor.projectEnv": "프로젝트 .env 파일",
+  "doctor.globalEnv": "전역 ~/.inkos/.env",
+  "doctor.booksDir": "책 디렉터리",
+  "doctor.llmApi": "LLM API 연결",
+  "doctor.connected": "연결됨",
+  "doctor.failed": "실패",
+  "doctor.allPassed": "모든 검사를 통과했습니다. 환경이 정상입니다.",
+  "doctor.someFailed": "일부 검사에 실패했습니다. 설정을 확인하세요.",
+  "genre.createNew": "새 장르 만들기",
+  "genre.editGenre": "편집",
+  "genre.deleteGenre": "삭제",
+  "genre.confirmDelete": "이 장르를 삭제하시겠습니까?",
+  "genre.chapterTypes": "화 유형",
+  "genre.fatigueWords": "피로 단어",
+  "genre.numericalSystem": "수치 시스템",
+  "genre.powerScaling": "전투력 단계",
+  "genre.eraResearch": "시대 조사",
+  "genre.pacingRule": "페이싱 규칙",
+  "genre.rules": "규칙",
+  "genre.saveChanges": "변경 저장",
+  "genre.cancel": "취소",
+  "genre.copyToProject": "프로젝트로 복사",
+  "genre.selectHint": "장르를 선택해 상세 내용을 보세요",
+  "genre.commaSeparated": "쉼표로 구분",
+  "genre.rulesMd": "규칙(Markdown)",
+  "config.modelRouting": "모델 라우팅",
+  "config.agent": "에이전트",
+  "config.baseUrl": "기본 URL",
+  "config.default": "기본값",
+  "config.optional": "선택",
+  "config.saveOverrides": "라우팅 저장",
+  "config.save": "저장",
+  "config.saving": "저장 중...",
+  "config.cancel": "취소",
+  "config.edit": "편집",
+  "config.enabled": "활성화",
+  "config.disabled": "비활성화",
+  "truth.title": "진실 파일",
+  "truth.edit": "편집",
+  "truth.chars": "자",
+  "truth.save": "저장",
+  "truth.saving": "저장 중...",
+  "truth.cancel": "취소",
+  "truth.empty": "파일이 없습니다",
+  "truth.noFiles": "파일이 없습니다",
+  "truth.notFound": "파일을 찾을 수 없습니다",
+  "truth.selectFile": "파일을 선택해 내용을 보세요",
+  "truth.selectHint": "파일을 선택해 내용을 보세요",
+  "dash.subtitle": "당신의 서사 세계와 AI 보조 초안을 관리하세요.",
+  "reader.openingManuscript": "원고를 여는 중...",
+  "reader.manuscriptPage": "원고 페이지",
+  "reader.minRead": "분 읽기",
+  "reader.endOfChapter": "이 화 끝",
+  "daemon.title": "데몬 제어",
+  "daemon.running": "실행 중",
+  "daemon.stopped": "중지됨",
+  "daemon.start": "시작",
+  "daemon.stop": "중지",
+  "daemon.starting": "시작 중...",
+  "daemon.stopping": "중지 중...",
+  "daemon.waitingEvents": "이벤트를 기다리는 중...",
+  "daemon.startHint": "이벤트를 보려면 데몬을 시작하세요",
+  "daemon.eventLog": "이벤트 로그",
+  "config.temperature": "온도",
+  "config.maxTokens": "최대 토큰",
+  "config.stream": "스트리밍",
+  "config.chinese": "중국어",
+  "config.english": "영어",
+  "config.korean": "한국어",
+  "create.platform": "플랫폼",
+  "common.save": "저장",
+  "common.cancel": "취소",
+  "common.delete": "삭제",
+  "common.edit": "편집",
+  "common.error": "오류",
+  "common.loading": "불러오는 중...",
+  "common.refresh": "새로고침",
+  "common.enterCommand": "명령을 입력하세요...",
+  "chapter.readyForReview": "검토 대기",
+  "chapter.approved": "승인됨",
+  "chapter.drafted": "초안",
+  "chapter.needsRevision": "수정 필요",
+  "chapter.imported": "가져옴",
+  "chapter.auditFailed": "감사 실패",
+  "chapter.label": "{n}화",
+  "common.exportSuccess": "프로젝트 디렉터리로 내보냈습니다",
+  "common.exportFormat": "내보내기 형식",
+  "logs.title": "로그",
+  "logs.empty": "아직 로그가 없습니다",
+  "logs.showingRecent": "최근 로그 항목을 표시하고 있습니다.",
+} satisfies Record<StringKey, string>;
+
+export function normalizeStudioLanguage(language?: string): StudioLanguage {
+  if (language === "en" || language === "ko") {
+    return language;
+  }
+  return "zh";
+}
+
 export function useI18n() {
   const { data } = useApi<{ language: string }>("/project");
-  const lang: Lang = data?.language === "en" ? "en" : "zh";
+  const lang = normalizeStudioLanguage(data?.language);
 
   function t(key: StringKey): string {
+    if (lang === "ko") {
+      return koreanStrings[key];
+    }
     return strings[key][lang];
   }
 

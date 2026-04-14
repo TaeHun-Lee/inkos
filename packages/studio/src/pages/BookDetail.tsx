@@ -1,7 +1,7 @@
 import { fetchJson, useApi, postApi } from "../hooks/use-api";
 import { useEffect, useMemo, useState } from "react";
 import type { Theme } from "../hooks/use-theme";
-import type { TFunction } from "../hooks/use-i18n";
+import { useI18n, type TFunction } from "../hooks/use-i18n";
 import type { SSEMessage } from "../hooks/use-sse";
 import { useColors } from "../hooks/use-colors";
 import { deriveBookActivity, shouldRefetchBookView } from "../hooks/use-book-activity";
@@ -94,6 +94,7 @@ export function BookDetail({
   sse: { messages: ReadonlyArray<SSEMessage> };
 }) {
   const c = useColors(theme);
+  const { lang } = useI18n();
   const { data, loading, error, refetch } = useApi<BookData>(`/books/${bookId}`);
   const [writeRequestPending, setWriteRequestPending] = useState(false);
   const [draftRequestPending, setDraftRequestPending] = useState(false);
@@ -108,6 +109,68 @@ export function BookDetail({
   const [settingsStatus, setSettingsStatus] = useState<BookStatus | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>("txt");
   const [exportApprovedOnly, setExportApprovedOnly] = useState(false);
+  const ui = lang === "ko"
+    ? {
+        genericFailed: "요청 처리 실패",
+        deleteFailed: "책 삭제 실패",
+        rewriteFailed: "재작성 실패",
+        revisionFailed: "수정 실패",
+        syncFailed: "동기화 실패",
+        saveFailed: "저장 실패",
+        approveFailed: "승인 실패",
+        rejectFailed: "반려 실패",
+        exportFailed: "내보내기 실패",
+        auditFailed: "감사 실패",
+        rewritePrompt: "이번 실행에만 적용할 재작성 메모를 입력하세요. 비워 두면 기존 focus를 사용합니다.",
+        revisePrompt: "이번 실행에만 적용할 수정 메모를 입력하세요. 비워 두면 기존 focus를 사용합니다.",
+        syncPrompt: "편집된 본문을 해석할 때 참고할 동기화 메모를 입력하세요. 비워 두면 본문만 기준으로 동기화합니다.",
+        approveSummary: (failed: number, total: number) => `${total}개 중 ${failed}개 승인에 실패했습니다`,
+        auditPassed: "감사를 통과했습니다",
+        auditFailedCount: (count: number) => `감사 실패: ${count}개 이슈`,
+        syncEditedChapter: "편집된 화에서 truth/state 동기화",
+        reviseWithAi: "AI로 수정",
+      }
+    : lang === "en"
+      ? {
+          genericFailed: "Failed",
+          deleteFailed: "Delete failed",
+          rewriteFailed: "Rewrite failed",
+          revisionFailed: "Revision failed",
+          syncFailed: "Sync failed",
+          saveFailed: "Save failed",
+          approveFailed: "Approve failed",
+          rejectFailed: "Reject failed",
+          exportFailed: "Export failed",
+          auditFailed: "Audit failed",
+          rewritePrompt: "Optional rewrite brief for this run only. Leave blank to use existing focus.",
+          revisePrompt: "Optional revise brief for this run only. Leave blank to use existing focus.",
+          syncPrompt: "Optional sync brief for interpreting the edited chapter body. Leave blank to sync directly from the text.",
+          approveSummary: (failed: number, total: number) => `${failed}/${total} approve(s) failed`,
+          auditPassed: "Audit passed",
+          auditFailedCount: (count: number) => `Audit failed: ${count} issues`,
+          syncEditedChapter: "Sync truth/state from edited chapter",
+          reviseWithAi: "Revise with AI",
+        }
+      : {
+          genericFailed: "操作失败",
+          deleteFailed: "删除失败",
+          rewriteFailed: "重写失败",
+          revisionFailed: "修订失败",
+          syncFailed: "同步失败",
+          saveFailed: "保存失败",
+          approveFailed: "通过失败",
+          rejectFailed: "驳回失败",
+          exportFailed: "导出失败",
+          auditFailed: "审计失败",
+          rewritePrompt: "可选：输入这次重写要遵循的补充想法。留空则沿用现有 focus。",
+          revisePrompt: "可选：输入这次修订要遵循的补充想法。留空则沿用现有 focus。",
+          syncPrompt: "可选：输入这次同步时要遵循的补充说明。留空则直接按正文同步。",
+          approveSummary: (failed: number, total: number) => `${failed}/${total} 章通过失败`,
+          auditPassed: "审计通过",
+          auditFailedCount: (count: number) => `审计失败：${count} 个问题`,
+          syncEditedChapter: "根据已编辑章节同步 truth/state",
+          reviseWithAi: "AI 修订",
+        };
   const activity = useMemo(() => deriveBookActivity(sse.messages, bookId), [bookId, sse.messages]);
   const writing = writeRequestPending || activity.writing;
   const drafting = draftRequestPending || activity.drafting;
@@ -143,7 +206,7 @@ export function BookDetail({
       await postApi(`/books/${bookId}/write-next`);
     } catch (e) {
       setWriteRequestPending(false);
-      alert(e instanceof Error ? e.message : "Failed");
+      alert(e instanceof Error ? e.message : ui.genericFailed);
     }
   };
 
@@ -153,7 +216,7 @@ export function BookDetail({
       await postApi(`/books/${bookId}/draft`);
     } catch (e) {
       setDraftRequestPending(false);
-      alert(e instanceof Error ? e.message : "Failed");
+      alert(e instanceof Error ? e.message : ui.genericFailed);
     }
   };
 
@@ -168,19 +231,14 @@ export function BookDetail({
       }
       nav.toDashboard();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Delete failed");
+      alert(e instanceof Error ? e.message : ui.deleteFailed);
     } finally {
       setDeleting(false);
     }
   };
 
   const handleRewrite = async (chapterNum: number) => {
-    const brief = window.prompt(
-      data?.book.language === "en"
-        ? "Optional rewrite brief for this run only. Leave blank to use existing focus."
-        : "可选：输入这次重写要遵循的补充想法。留空则沿用现有 focus。",
-      "",
-    );
+    const brief = window.prompt(ui.rewritePrompt, "");
     if (brief === null) return;
     setRewritingChapters((prev) => [...prev, chapterNum]);
     try {
@@ -191,19 +249,14 @@ export function BookDetail({
       });
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Rewrite failed");
+      alert(e instanceof Error ? e.message : ui.rewriteFailed);
     } finally {
       setRewritingChapters((prev) => prev.filter((n) => n !== chapterNum));
     }
   };
 
   const handleRevise = async (chapterNum: number, mode: ReviseMode) => {
-    const brief = window.prompt(
-      data?.book.language === "en"
-        ? "Optional revise brief for this run only. Leave blank to use existing focus."
-        : "可选：输入这次修订要遵循的补充想法。留空则沿用现有 focus。",
-      "",
-    );
+    const brief = window.prompt(ui.revisePrompt, "");
     if (brief === null) return;
     setRevisingChapters((prev) => [...prev, chapterNum]);
     try {
@@ -214,19 +267,14 @@ export function BookDetail({
       });
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Revision failed");
+      alert(e instanceof Error ? e.message : ui.revisionFailed);
     } finally {
       setRevisingChapters((prev) => prev.filter((n) => n !== chapterNum));
     }
   };
 
   const handleSync = async (chapterNum: number) => {
-    const brief = window.prompt(
-      data?.book.language === "en"
-        ? "Optional sync brief for interpreting the edited chapter body. Leave blank to sync directly from the text."
-        : "可选：输入这次同步时要遵循的补充说明。留空则直接按正文同步。",
-      "",
-    );
+    const brief = window.prompt(ui.syncPrompt, "");
     if (brief === null) return;
     setSyncingChapters((prev) => [...prev, chapterNum]);
     try {
@@ -237,7 +285,7 @@ export function BookDetail({
       });
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Sync failed");
+      alert(e instanceof Error ? e.message : ui.syncFailed);
     } finally {
       setSyncingChapters((prev) => prev.filter((n) => n !== chapterNum));
     }
@@ -258,7 +306,7 @@ export function BookDetail({
       });
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Save failed");
+      alert(e instanceof Error ? e.message : ui.saveFailed);
     } finally {
       setSavingSettings(false);
     }
@@ -276,7 +324,7 @@ export function BookDetail({
       }
     }
     if (failed > 0) {
-      alert(`${failed}/${reviewable.length} approve(s) failed`);
+      alert(ui.approveSummary(failed, reviewable.length));
     }
     refetch();
   };
@@ -288,7 +336,7 @@ export function BookDetail({
     </div>
   );
 
-  if (error) return <div className="text-destructive p-8 bg-destructive/5 rounded-xl border border-destructive/20">Error: {error}</div>;
+  if (error) return <div className="text-destructive p-8 bg-destructive/5 rounded-xl border border-destructive/20">{t("common.error")}: {error}</div>;
   if (!data) return null;
 
   const { book, chapters } = data;
@@ -323,6 +371,9 @@ export function BookDetail({
             <h1 className="text-4xl font-serif font-medium">{book.title}</h1>
             {book.language === "en" && (
               <span className="px-1.5 py-0.5 rounded border border-primary/20 text-primary text-[10px] font-bold">EN</span>
+            )}
+            {book.language === "ko" && (
+              <span className="px-1.5 py-0.5 rounded border border-primary/20 text-primary text-[10px] font-bold">KO</span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground font-medium">
@@ -446,7 +497,7 @@ export function BookDetail({
                   });
                   alert(`${t("common.exportSuccess")}\n${data.path}\n(${data.chapters} ${t("dash.chapters")})`);
                 } catch (e) {
-                  alert(e instanceof Error ? e.message : "Export failed");
+                  alert(e instanceof Error ? e.message : ui.exportFailed);
                 }
               }}
               className="flex items-center gap-2 px-4 py-2 text-xs font-bold bg-secondary/50 text-muted-foreground rounded-lg hover:text-foreground hover:bg-secondary transition-all border border-border/50"
@@ -545,7 +596,7 @@ export function BookDetail({
                           <button
                             onClick={async () => {
                               try { await postApi(`/books/${bookId}/chapters/${ch.number}/approve`); refetch(); }
-                              catch (e) { alert(e instanceof Error ? e.message : "Approve failed"); }
+                              catch (e) { alert(e instanceof Error ? e.message : ui.approveFailed); }
                             }}
                             className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500 hover:text-white transition-all shadow-sm"
                             title={t("book.approve")}
@@ -555,7 +606,7 @@ export function BookDetail({
                           <button
                             onClick={async () => {
                               try { await postApi(`/books/${bookId}/chapters/${ch.number}/reject`); refetch(); }
-                              catch (e) { alert(e instanceof Error ? e.message : "Reject failed"); }
+                              catch (e) { alert(e instanceof Error ? e.message : ui.rejectFailed); }
                             }}
                             className="p-2 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-white transition-all shadow-sm"
                             title={t("book.reject")}
@@ -568,10 +619,10 @@ export function BookDetail({
                         onClick={async () => {
                           try {
                             const auditResult = await fetchJson<{ passed?: boolean; issues?: unknown[] }>(`/books/${bookId}/audit/${ch.number}`, { method: "POST" });
-                            alert(auditResult.passed ? "Audit passed" : `Audit failed: ${auditResult.issues?.length ?? 0} issues`);
+                            alert(auditResult.passed ? ui.auditPassed : ui.auditFailedCount(auditResult.issues?.length ?? 0));
                             refetch();
                           } catch (e) {
-                            alert(e instanceof Error ? e.message : "Audit failed");
+                            alert(e instanceof Error ? e.message : ui.auditFailed);
                           }
                         }}
                         className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all shadow-sm"
@@ -593,7 +644,7 @@ export function BookDetail({
                         onClick={() => handleSync(ch.number)}
                         disabled={syncingChapters.includes(ch.number) || ch.number !== latestPersistedChapter}
                         className="p-2 rounded-lg bg-secondary text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all shadow-sm disabled:opacity-50"
-                        title={data?.book.language === "en" ? "Sync truth/state from edited chapter" : "根据已编辑章节同步 truth/state"}
+                        title={ui.syncEditedChapter}
                       >
                         {syncingChapters.includes(ch.number)
                           ? <div className="w-3.5 h-3.5 border-2 border-muted-foreground/20 border-t-muted-foreground rounded-full animate-spin" />
@@ -607,7 +658,7 @@ export function BookDetail({
                           if (mode) handleRevise(ch.number, mode);
                         }}
                         className="px-2 py-1.5 text-[11px] font-bold rounded-lg bg-secondary text-muted-foreground border border-border/50 outline-none hover:text-primary hover:bg-primary/10 transition-all disabled:opacity-50 cursor-pointer"
-                        title="Revise with AI"
+                        title={ui.reviseWithAi}
                       >
                         <option value="" disabled>{revisingChapters.includes(ch.number) ? t("common.loading") : t("book.curate")}</option>
                         <option value="spot-fix">{t("book.spotFix")}</option>

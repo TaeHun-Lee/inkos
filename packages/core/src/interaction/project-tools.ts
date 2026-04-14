@@ -11,6 +11,7 @@ import type {
   Platform,
 } from "../index.js";
 import { chatCompletion } from "../index.js";
+import { normalizeSlugLikeText } from "../utils/slug.js";
 import { executeEditTransaction } from "./edit-controller.js";
 import type { InteractionRuntimeTools } from "./runtime.js";
 import type { BookCreationDraft } from "./session.js";
@@ -25,7 +26,7 @@ type PipelineLike = Pick<PipelineRunner, "writeNextChapter" | "reviseDraft"> & {
     },
   ) => Promise<void>;
 };
-type StateLike = Pick<StateManager, "ensureControlDocuments" | "bookDir" | "loadBookConfig" | "loadChapterIndex" | "saveChapterIndex" | "listBooks">;
+type StateLike = Pick<StateManager, "ensureControlDocuments" | "bookDir" | "loadBookConfig" | "loadChapterIndex" | "saveChapterIndex" | "listBooks" | "loadProjectConfig">;
 type InstrumentablePipelineLike = PipelineLike & {
   readonly config?: {
     logger?: Logger;
@@ -33,6 +34,8 @@ type InstrumentablePipelineLike = PipelineLike & {
     model?: string;
   };
 };
+
+type InteractionLanguage = "zh" | "en" | "ko";
 
 function normalizePlatform(platform?: string): Platform {
   switch (platform) {
@@ -124,11 +127,7 @@ function parseCreationDraftResult(text: string): {
 }
 
 function deriveBookId(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff]/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 30);
+  return normalizeSlugLikeText(title).slice(0, 30) || "book";
 }
 
 function buildBookConfig(input: {
@@ -163,16 +162,21 @@ function buildCreationExternalContext(input: {
   readonly conflictCore?: string;
   readonly volumeOutline?: string;
   readonly constraints?: string;
+  readonly language?: string;
 }): string | undefined {
+  const lang = input.language ?? "zh";
+  const h = (en: string, ko: string, zh: string) =>
+    lang === "en" ? en : lang === "ko" ? ko : zh;
+
   const sections = [
-    input.worldPremise ? `## 世界观与核心设定\n${input.worldPremise}` : undefined,
-    input.settingNotes ? `## 补充设定\n${input.settingNotes}` : undefined,
-    input.protagonist ? `## 主角设定\n${input.protagonist}` : undefined,
-    input.supportingCast ? `## 关键角色与势力\n${input.supportingCast}` : undefined,
-    input.conflictCore ? `## 核心冲突\n${input.conflictCore}` : undefined,
-    input.volumeOutline ? `## 卷纲方向\n${input.volumeOutline}` : undefined,
-    input.blurb ? `## 简介卖点\n${input.blurb}` : undefined,
-    input.constraints ? `## 创作约束\n${input.constraints}` : undefined,
+    input.worldPremise ? `## ${h("World & Core Setting", "세계관과 핵심 설정", "世界观与核心设定")}\n${input.worldPremise}` : undefined,
+    input.settingNotes ? `## ${h("Supplementary Setting", "보충 설정", "补充设定")}\n${input.settingNotes}` : undefined,
+    input.protagonist ? `## ${h("Protagonist", "주인공 설정", "主角设定")}\n${input.protagonist}` : undefined,
+    input.supportingCast ? `## ${h("Key Characters & Factions", "핵심 인물과 세력", "关键角色与势力")}\n${input.supportingCast}` : undefined,
+    input.conflictCore ? `## ${h("Core Conflict", "핵심 갈등", "核心冲突")}\n${input.conflictCore}` : undefined,
+    input.volumeOutline ? `## ${h("Volume Direction", "권 방향", "卷纲方向")}\n${input.volumeOutline}` : undefined,
+    input.blurb ? `## ${h("Pitch Points", "소개 포인트", "简介卖点")}\n${input.blurb}` : undefined,
+    input.constraints ? `## ${h("Creative Constraints", "창작 제약", "创作约束")}\n${input.constraints}` : undefined,
   ].filter((section): section is string => Boolean(section?.trim()));
 
   if (sections.length === 0) {
@@ -277,24 +281,34 @@ function mapStageMessageToStatus(message: string): InteractionEvent["status"] | 
     || message.includes("生成基础设定")
     || message.includes("审核基础设定")
     || message.includes("准备章节输入")
+    || message.includes("기초 설정 심사")
+    || message.includes("기초 설정 생성")
+    || message.includes("동인 기초 설정 생성")
+    || message.includes("동인 정전 가져오기")
+    || message.includes("원작 문체 지문 추출")
+    || message.includes("화 입력 준비")
+    || message.includes("다음 화 의도 계획")
   ) {
     return "planning";
   }
   if (
     lower.includes("composing chapter runtime context")
     || message.includes("组装章节运行时上下文")
+    || message.includes("화 런타임 컨텍스트 구성")
   ) {
     return "composing";
   }
   if (
     lower.includes("writing chapter draft")
     || message.includes("撰写章节草稿")
+    || message.includes("화 초안 작성")
   ) {
     return "writing";
   }
   if (
     lower.includes("auditing draft")
     || message.includes("审计草稿")
+    || message.includes("감사")
   ) {
     return "assessing";
   }
@@ -306,6 +320,9 @@ function mapStageMessageToStatus(message: string): InteractionEvent["status"] | 
     || message.includes("自动修复")
     || message.includes("整章改写")
     || message.includes("修订第")
+    || message.includes("수정 컨텍스트 로드")
+    || message.includes("화 상태 결산 복구")
+    || /제\d+화 수정/.test(message)
   ) {
     return "repairing";
   }
@@ -322,6 +339,18 @@ function mapStageMessageToStatus(message: string): InteractionEvent["status"] | 
     || message.includes("校验真相文件变更")
     || message.includes("生成最终真相文件")
     || message.includes("同步记忆索引")
+    || message.includes("최종 화 저장")
+    || message.includes("최종 진실 파일 재구성")
+    || message.includes("진실 파일 변경 검증")
+    || message.includes("메모리 인덱스 동기화")
+    || message.includes("제어 문서 초기화")
+    || message.includes("초기 스냅샷 생성")
+    || message.includes("초안 및 진실 파일 저장")
+    || message.includes("기초 설정 파일 작성")
+    || message.includes("작품 설정 저장")
+    || message.includes("수정 결과 저장")
+    || message.includes("인덱스 및 스냅샷 업데이트")
+    || message.includes("편집된 본문에서 진실 파일과 인덱스 동기화")
   ) {
     return "persisting";
   }
@@ -334,6 +363,9 @@ function extractStageDetail(message: string): string | undefined {
   }
   if (message.startsWith("阶段：")) {
     return message.slice("阶段：".length).trim();
+  }
+  if (message.startsWith("단계: ")) {
+    return message.slice("단계: ".length).trim();
   }
   return undefined;
 }
@@ -449,15 +481,45 @@ export function createInteractionToolsFromDeps(
   },
 ): InteractionRuntimeTools {
   const instrumentedPipeline = pipeline as InstrumentablePipelineLike;
+  const normalizeInteractionLanguage = (value: unknown): InteractionLanguage =>
+    value === "en" || value === "ko" || value === "zh" ? value : "zh";
+  const resolveInteractionLanguage = async (bookId?: string): Promise<InteractionLanguage> => {
+    if (bookId) {
+      try {
+        const bookConfig = await state.loadBookConfig(bookId);
+        return normalizeInteractionLanguage(bookConfig.language);
+      } catch {
+        // Fall through to project-level language.
+      }
+    }
+
+    try {
+      const projectConfig = await state.loadProjectConfig();
+      return normalizeInteractionLanguage(projectConfig.language);
+    } catch {
+      return "zh";
+    }
+  };
 
   return {
     listBooks: () => state.listBooks(),
     developBookDraft: async (input, existingDraft) => {
       if (!instrumentedPipeline.config?.client || !instrumentedPipeline.config?.model) {
         const concept = existingDraft?.concept ?? input;
+        const draftLang = existingDraft?.language ?? "zh";
+        const fallbackResponse = draftLang === "en"
+          ? "Let's narrow down the direction for this book first. Do you want a long-running serial or a shorter format around 10 chapters?"
+          : draftLang === "ko"
+            ? "우선 이 책의 큰 방향부터 좁히겠습니다. 장편 연재로 갈지, 10여 화 내외의 짧은 구성으로 갈지 먼저 정해 주세요."
+            : "先把这本书的大概方向收住。你更想写长篇连载，还是十来章能收住的版本？";
+        const fallbackNextQuestion = draftLang === "en"
+          ? "Do you want a long-running serial or a shorter format around 10 chapters?"
+          : draftLang === "ko"
+            ? "장편 연재로 갈지, 10여 화 내외의 짧은 구성으로 갈지 먼저 정해 주세요."
+            : "你更想写长篇连载，还是十来章能收住的版本？";
         return {
           __interaction: {
-            responseText: "先把这本书的大概方向收住。你更想写长篇连载，还是十来章能收住的版本？",
+            responseText: fallbackResponse,
             details: {
               creationDraft: {
                 concept,
@@ -470,7 +532,7 @@ export function createInteractionToolsFromDeps(
                 blurb: existingDraft?.blurb,
                 authorIntent: existingDraft?.authorIntent,
                 currentFocus: existingDraft?.currentFocus,
-                nextQuestion: "你更想写长篇连载，还是十来章能收住的版本？",
+                nextQuestion: fallbackNextQuestion,
                 missingFields: existingDraft?.missingFields ?? ["title", "genre", "targetChapters"],
                 readyToCreate: existingDraft?.readyToCreate ?? false,
               } satisfies BookCreationDraft,
@@ -489,7 +551,7 @@ export function createInteractionToolsFromDeps(
               "You are InkOS book ideation assistant.",
               "Turn the user's latest message and the current draft into a tighter book creation draft.",
               "Ask at most one sharp next question.",
-              "Default to concise Chinese unless the draft language is clearly English.",
+              `Reply in ${existingDraft?.language === "en" ? "English" : existingDraft?.language === "ko" ? "Korean" : "Chinese"}. Match the draft language.`,
               "Return JSON only with keys assistantReply and draft.",
               "draft must include concept and may include title, genre, platform, language, targetChapters, chapterWordCount, blurb, worldPremise, settingNotes, protagonist, supportingCast, conflictCore, volumeOutline, constraints, authorIntent, currentFocus, nextQuestion, missingFields, readyToCreate.",
               "Help the user decide and revise worldview, setting, protagonist, supporting cast, core conflict, blurb, and volume direction.",
@@ -531,11 +593,16 @@ export function createInteractionToolsFromDeps(
         authorIntent: input.authorIntent,
         currentFocus: input.currentFocus,
       });
+      const createResponseText = input.language === "ko"
+        ? `${book.title} (${book.id}) 작품을 생성했습니다.`
+        : input.language === "en"
+          ? `Created ${book.title} (${book.id}).`
+          : `已创建 ${book.title} (${book.id})。`;
       return {
         bookId: book.id,
         title: book.title,
         __interaction: {
-          responseText: `Created ${book.title} (${book.id}).`,
+          responseText: createResponseText,
           details: {
             bookId: book.id,
             title: book.title,
@@ -545,10 +612,20 @@ export function createInteractionToolsFromDeps(
     },
     exportBook: async (bookId, options) => {
       const result = await exportBookToPath(state, bookId, options);
+      let exportLang = "en";
+      try {
+        const bookConfig = await state.loadBookConfig(bookId);
+        exportLang = bookConfig.language ?? "zh";
+      } catch { /* fallback to en */ }
+      const exportResponseText = exportLang === "ko"
+        ? `${bookId} 작품을 ${result.outputPath}로 내보냈습니다. (${result.chaptersExported}화)`
+        : exportLang === "zh"
+          ? `已导出 ${bookId} 到 ${result.outputPath}（${result.chaptersExported} 章）。`
+          : `Exported ${bookId} to ${result.outputPath} (${result.chaptersExported} chapters).`;
       return {
         ...result,
         __interaction: {
-          responseText: `Exported ${bookId} to ${result.outputPath} (${result.chaptersExported} chapters).`,
+          responseText: exportResponseText,
           details: {
             outputPath: result.outputPath,
             chaptersExported: result.chaptersExported,
@@ -560,6 +637,7 @@ export function createInteractionToolsFromDeps(
     },
     chat: async (input, options) => {
       const bookLabel = options.bookId ?? "none";
+      const chatLang = await resolveInteractionLanguage(options.bookId);
       const chatRequestOptions = hooks?.getChatRequestOptions?.() ?? {};
       const response = instrumentedPipeline.config?.client && instrumentedPipeline.config?.model
         ? await chatCompletion(
@@ -570,7 +648,7 @@ export function createInteractionToolsFromDeps(
               role: "system",
               content: [
                 "You are InkOS inside the terminal workbench.",
-                "Respond conversationally and briefly.",
+                `Respond conversationally and briefly in ${chatLang === "ko" ? "Korean" : chatLang === "zh" ? "Chinese" : "English"}.`,
                 "If there is no active book, help the user decide what to write next.",
                 "If there is an active book, keep the answer grounded in that book context.",
               ].join(" "),
@@ -588,12 +666,21 @@ export function createInteractionToolsFromDeps(
         )
         : undefined;
 
+      const chatFallback = chatLang === "ko"
+        ? (options.bookId
+          ? `여기 있습니다. 현재 활성 작품은 ${options.bookId}입니다.`
+          : "여기 있습니다. 아직 활성 작품은 없습니다.")
+        : chatLang === "zh"
+          ? (options.bookId
+            ? `我在这里。当前活跃作品是 ${options.bookId}。`
+            : "我在这里。还没有活跃作品。")
+          : (options.bookId
+            ? `I’m here. Active book is ${options.bookId}.`
+            : "I’m here. No active book yet.");
+
       return {
         __interaction: {
-          responseText: response?.content?.trim()
-            || (options.bookId
-              ? `I’m here. Active book is ${options.bookId}.`
-              : "I’m here. No active book yet."),
+          responseText: response?.content?.trim() || chatFallback,
         },
       };
     },

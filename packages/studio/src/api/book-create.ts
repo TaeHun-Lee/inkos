@@ -17,7 +17,7 @@ export interface StudioBookConfigDraft {
   readonly status: "outlining";
   readonly targetChapters: number;
   readonly chapterWordCount: number;
-  readonly language?: "zh" | "en";
+  readonly language?: "zh" | "en" | "ko";
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -61,6 +61,8 @@ export function buildStudioBookConfig(body: StudioCreateBookBody, now: string): 
     chapterWordCount: body.chapterWordCount ?? 3000,
     ...(body.language === "en"
       ? { language: "en" as const }
+      : body.language === "ko"
+        ? { language: "ko" as const }
       : body.language === "zh"
         ? { language: "zh" as const }
         : {}),

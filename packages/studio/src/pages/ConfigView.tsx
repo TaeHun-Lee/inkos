@@ -40,6 +40,12 @@ interface SaveProjectConfigOptions {
   readonly putApiImpl?: typeof putApi;
 }
 
+function describeStudioLanguage(language: string, t: TFunction): string {
+  if (language === "en") return t("config.english");
+  if (language === "ko") return t("config.korean");
+  return t("config.chinese");
+}
+
 export async function saveProjectConfig(
   form: Record<string, unknown>,
   options: SaveProjectConfigOptions = {},
@@ -66,8 +72,8 @@ export function ConfigView({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Record<string, unknown>>({});
 
-  if (loading) return <div className="text-muted-foreground py-20 text-center text-sm">Loading...</div>;
-  if (error) return <div className="text-destructive py-20 text-center">Error: {error}</div>;
+  if (loading) return <div className="text-muted-foreground py-20 text-center text-sm">{t("common.loading")}</div>;
+  if (error) return <div className="text-destructive py-20 text-center">{t("common.error")}: {error}</div>;
   if (!data) return null;
 
   const startEdit = () => {
@@ -87,7 +93,7 @@ export function ConfigView({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
       setEditing(false);
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed");
+      alert(e instanceof Error ? e.message : t("common.error"));
     } finally {
       setSaving(false);
     }
@@ -105,7 +111,7 @@ export function ConfigView({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
         <h1 className="font-serif text-3xl">{t("config.title")}</h1>
         {!editing && (
           <button onClick={startEdit} className={`px-3 py-2 text-xs rounded-md ${c.btnSecondary}`}>
-            Edit
+            {t("config.edit")}
           </button>
         )}
       </div>
@@ -123,7 +129,11 @@ export function ConfigView({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
               value={form.language as string}
               onChange={(v) => setForm({ ...form, language: v })}
               type="select"
-              options={[{ value: "zh", label: t("config.chinese") }, { value: "en", label: t("config.english") }]}
+              options={[
+                { value: "zh", label: t("config.chinese") },
+                { value: "en", label: t("config.english") },
+                { value: "ko", label: t("config.korean") },
+              ]}
               c={c}
             />
             <EditRow
@@ -151,7 +161,7 @@ export function ConfigView({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
           </>
         ) : (
           <>
-            <Row label={t("config.language")} value={data.language === "en" ? t("config.english") : t("config.chinese")} />
+            <Row label={t("config.language")} value={describeStudioLanguage(data.language, t)} />
             <Row label={t("config.temperature")} value={String(data.temperature)} mono />
             <Row label={t("config.maxTokens")} value={String(data.maxTokens)} mono />
             <Row label={t("config.stream")} value={data.stream ? t("config.enabled") : t("config.disabled")} />
@@ -191,8 +201,8 @@ function ModelRoutingSection({ theme, t }: { theme: Theme; t: TFunction }) {
     setOverrides(normalizeOverridesDraft(data));
   }, [data]);
 
-  if (loading) return <div className="text-muted-foreground py-8 text-center text-sm">Loading model overrides...</div>;
-  if (error) return <div className="text-destructive py-8 text-center text-sm">Error: {error}</div>;
+  if (loading) return <div className="text-muted-foreground py-8 text-center text-sm">{t("common.loading")}</div>;
+  if (error) return <div className="text-destructive py-8 text-center text-sm">{t("common.error")}: {error}</div>;
 
   const updateAgent = (agent: string, field: keyof AgentOverride, value: string) => {
     const current = overrides[agent] ?? emptyOverride();
@@ -212,7 +222,7 @@ function ModelRoutingSection({ theme, t }: { theme: Theme; t: TFunction }) {
       });
       refetch();
     } catch (e) {
-      alert(e instanceof Error ? e.message : "Failed to save model overrides");
+      alert(e instanceof Error ? e.message : t("common.error"));
     } finally {
       setSaving(false);
     }

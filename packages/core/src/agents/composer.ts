@@ -16,6 +16,7 @@ import {
   parseChapterSummariesMarkdown,
   retrieveMemorySelection,
 } from "../utils/memory-retrieval.js";
+import { normalizeSlugLikeText } from "../utils/slug.js";
 
 export interface ComposeChapterInput {
   readonly book: BookConfig;
@@ -401,12 +402,7 @@ export class ComposerAgent extends BaseAgent {
   }
 
   private toFactAnchor(predicate: string): string {
-    return predicate
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      || "fact";
+    return normalizeSlugLikeText(predicate) || "fact";
   }
 
   private async readFileOrDefault(path: string): Promise<string> {

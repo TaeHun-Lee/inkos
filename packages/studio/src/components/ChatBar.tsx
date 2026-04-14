@@ -82,10 +82,25 @@ export function resolveDirectWriteTarget(
 }
 
 export function formatSharedSessionContext(meta: SharedSessionMeta): string {
+  return formatSharedSessionContextWithLabels(meta, {
+    noBook: "no-book",
+    draftPrefix: "draft",
+    defaultAutomationMode: "semi",
+  });
+}
+
+function formatSharedSessionContextWithLabels(
+  meta: SharedSessionMeta,
+  labels: {
+    readonly noBook: string;
+    readonly draftPrefix: string;
+    readonly defaultAutomationMode: string;
+  },
+): string {
   return [
-    meta.activeBookId ?? "no-book",
-    meta.draftTitle ? `draft:${meta.draftTitle}` : undefined,
-    meta.automationMode ?? "semi",
+    meta.activeBookId ?? labels.noBook,
+    meta.draftTitle ? `${labels.draftPrefix}:${meta.draftTitle}` : undefined,
+    meta.automationMode ?? labels.defaultAutomationMode,
     meta.currentStage,
   ].filter(Boolean).join(" · ");
 }
@@ -110,14 +125,14 @@ function StatusIcon({ phase }: { readonly phase: string }) {
   return <Loader2 size={14} className="text-primary animate-spin" />;
 }
 
-function EmptyState() {
+function EmptyState({ title, hint }: { readonly title: string; readonly hint: string }) {
   return (
     <div className="h-full flex flex-col items-center justify-center text-center opacity-40 select-none fade-in">
       <div className="w-14 h-14 rounded-2xl border border-dashed border-border flex items-center justify-center mb-4 bg-secondary/30">
         <BotMessageSquare size={24} className="text-muted-foreground" />
       </div>
-      <p className="text-sm italic font-serif mb-1">How shall we proceed today?</p>
-      <p className="text-[10px] text-muted-foreground/60 uppercase tracking-widest">Type a command below</p>
+      <p className="text-sm italic font-serif mb-1">{title}</p>
+      <p className="text-[10px] text-muted-foreground/60 uppercase tracking-widest">{hint}</p>
     </div>
   );
 }
@@ -137,7 +152,15 @@ function ThinkingBubble() {
   );
 }
 
-function MessageBubble({ msg }: { readonly msg: ChatMessage }) {
+function MessageBubble({
+  msg,
+  completeLabel,
+  errorLabel,
+}: {
+  readonly msg: ChatMessage;
+  readonly completeLabel: string;
+  readonly errorLabel: string;
+}) {
   const isUser = msg.role === "user";
   const isStatus = msg.content.startsWith("⋯");
   const isSuccess = msg.content.startsWith("✓");
@@ -179,13 +202,13 @@ function MessageBubble({ msg }: { readonly msg: ChatMessage }) {
         {isSuccess && (
           <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-sans font-medium text-[10px] mb-1 uppercase tracking-wider">
             <BadgeCheck size={11} />
-            Complete
+            {completeLabel}
           </span>
         )}
         {isError && (
           <span className="flex items-center gap-1.5 text-destructive font-sans font-medium text-[10px] mb-1 uppercase tracking-wider">
             <CircleAlert size={11} />
-            Error
+            {errorLabel}
           </span>
         )}
 
@@ -234,6 +257,99 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
   const [sessionMeta, setSessionMeta] = useState<SharedSessionMeta>({});
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lang = t("nav.connected") === "연결됨" ? "ko" : t("nav.connected") === "Connected" ? "en" : "zh";
+  const ui = lang === "ko"
+    ? {
+        emptyTitle: "오늘은 무엇부터 진행할까요?",
+        emptyHint: "아래에 명령을 입력하세요",
+        complete: "완료",
+        error: "오류",
+        unknownError: "알 수 없는 오류",
+        initializing: "초기화 중...",
+        acknowledged: "확인했습니다.",
+        assistant: "InkOS 어시스턴트",
+        clearConversation: "대화 지우기",
+        closePanel: "패널 닫기",
+        noBook: "책 없음",
+        draftPrefix: "초안",
+        defaultAutomationMode: "semi",
+        chars: (count: number | string) => `${count}자`,
+        starting: (bookId: string) => `⋯ ${bookId} 집필을 시작합니다...`,
+        noBooks: "✗ 아직 책이 없습니다. 먼저 책을 만들어 주세요.",
+        multipleBooks: '✗ 책이 여러 권 있습니다. 대상 책을 먼저 열고 "다음 화 쓰기"를 실행하세요.',
+        tips: [
+          "다음 화 쓰기",
+          "1화 감사",
+          "새 판타지 소설 만들기",
+          "시장 트렌드 스캔",
+          "epub으로 내보내기",
+          "문체 분석 후 가져오기",
+          "기존 화 가져와 이어쓰기",
+          "팬픽 만들기",
+          "5화 스팟 수정",
+        ],
+      }
+    : lang === "en"
+      ? {
+          emptyTitle: "How shall we proceed today?",
+          emptyHint: "Type a command below",
+          complete: "Complete",
+          error: "Error",
+          unknownError: "Unknown error",
+          initializing: "Initializing...",
+          acknowledged: "Acknowledged.",
+          assistant: "InkOS Assistant",
+          clearConversation: "Clear conversation",
+          closePanel: "Close panel",
+          noBook: "no-book",
+          draftPrefix: "draft",
+          defaultAutomationMode: "semi",
+          chars: (count: number | string) => `${count} chars`,
+          starting: (bookId: string) => `⋯ Starting ${bookId}...`,
+          noBooks: "✗ No books yet. Create one first.",
+          multipleBooks: '✗ Multiple books found. Open the target book first, then run "write next".',
+          tips: [
+            "write next chapter",
+            "audit chapter 5",
+            "create a LitRPG novel",
+            "scan market trends",
+            "export book as epub",
+            "analyze style → import",
+            "import chapters to continue",
+            "create a progression fantasy fanfic",
+            "revise chapter 5, spot-fix",
+          ],
+        }
+      : {
+          emptyTitle: "今天先做什么？",
+          emptyHint: "在下方输入指令",
+          complete: "完成",
+          error: "错误",
+          unknownError: "未知错误",
+          initializing: "初始化中...",
+          acknowledged: "已收到。",
+          assistant: "InkOS Assistant",
+          clearConversation: "清空对话",
+          closePanel: "关闭面板",
+          noBook: "no-book",
+          draftPrefix: "draft",
+          defaultAutomationMode: "semi",
+          chars: (count: number | string) => `${count}字`,
+          starting: (bookId: string) => `⋯ 开始处理《${bookId}》...`,
+          noBooks: "✗ 还没有书，先创建一本再写。",
+          multipleBooks: "✗ 当前有多本书，请先打开目标书籍后再执行“写下一章”。",
+          tips: [
+            "写下一章",
+            "审计第5章",
+            "帮我创建一本都市修仙小说",
+            "扫描市场趋势",
+            "导出全书为 epub",
+            "分析文风 → 导入到我的书",
+            "导入已有章节续写",
+            "创建一个玄幻题材的同人",
+            "修订第5章，spot-fix",
+          ],
+        };
 
   // Auto-scroll on new messages
   useEffect(() => {
@@ -307,7 +423,7 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
       const title = d.title ?? `Chapter ${d.chapterNumber}`;
       setMessages((prev) => [...prev, {
         role: "assistant",
-        content: `✓ ${title} (${(d.wordCount as number)?.toLocaleString() ?? "?"} chars)`,
+        content: `✓ ${title} (${ui.chars((d.wordCount as number)?.toLocaleString() ?? "?")})`,
         timestamp: Date.now(),
       }]);
     }
@@ -315,13 +431,30 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
       setLoading(false);
       setMessages((prev) => [...prev, {
         role: "assistant",
-        content: `✗ ${d.error ?? "Unknown error"}`,
+        content: `✗ ${d.error ?? ui.unknownError}`,
         timestamp: Date.now(),
       }]);
     }
     if (recent.event === "log" && loadingRef.current) {
       const msg = d.message as string;
-      if (msg && (msg.includes("Phase") || msg.includes("streaming") || msg.includes("Writing") || msg.includes("Audit") || msg.includes("Revis"))) {
+      if (
+        msg
+        && (
+          msg.includes("Phase")
+          || msg.includes("streaming")
+          || msg.includes("Writing")
+          || msg.includes("Audit")
+          || msg.includes("Revis")
+          || msg.includes("阶段")
+          || msg.includes("写")
+          || msg.includes("审计")
+          || msg.includes("修订")
+          || msg.includes("단계")
+          || msg.includes("작성")
+          || msg.includes("감사")
+          || msg.includes("수정")
+        )
+      ) {
         setMessages((prev) => {
           const last = prev[prev.length - 1];
           if (last?.role === "assistant" && last.content.startsWith("⋯")) {
@@ -336,34 +469,32 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
   // Current phase for status bar
   const currentPhase = useMemo(() => {
     const lastStatus = [...messages].reverse().find((m) => m.role === "assistant" && m.content.startsWith("⋯"));
-    return lastStatus?.content.replace("⋯ ", "") ?? "Initializing...";
-  }, [messages]);
+    return lastStatus?.content.replace("⋯ ", "") ?? ui.initializing;
+  }, [messages, ui.initializing]);
 
   const executeCommand = async (text: string) => {
     const lower = text.toLowerCase();
 
     try {
-      if (lower.match(/^(写下一章|write next)/)) {
+      if (lower.match(/^(写下一章|write next|다음 화|다음 장)/)) {
         const { books } = await fetchJson<{ books: ReadonlyArray<BookRef> }>("/books");
         const target = resolveDirectWriteTarget(activeBookId, books);
 
-        if (target.bookId) {
+        const targetBookId = target.bookId;
+        if (targetBookId) {
           setMessages((prev) => [...prev, {
             role: "assistant",
-            content: isZh ? `⋯ 开始处理《${target.bookId}》...` : `⋯ Starting ${target.bookId}...`,
+            content: ui.starting(targetBookId),
             timestamp: Date.now(),
           }]);
-          await postApi(`/books/${target.bookId}/write-next`, {});
+          await postApi(`/books/${targetBookId}/write-next`, {});
           return;
         }
 
         setLoading(false);
         setMessages((prev) => [...prev, {
           role: "assistant",
-          content:
-            target.reason === "missing"
-              ? (isZh ? "\u2717 \u8fd8\u6ca1\u6709\u4e66\uff0c\u5148\u521b\u5efa\u4e00\u672c\u518d\u5199\u3002" : "\u2717 No books yet. Create one first.")
-              : (isZh ? "\u2717 \u5f53\u524d\u6709\u591a\u672c\u4e66\uff0c\u8bf7\u5148\u6253\u5f00\u76ee\u6807\u4e66\u7c4d\u540e\u518d\u6267\u884c\u201c\u5199\u4e0b\u4e00\u7ae0\u201d\u3002" : '\u2717 Multiple books found. Open the target book first, then run "write next".'),
+          content: target.reason === "missing" ? ui.noBooks : ui.multipleBooks,
           timestamp: Date.now(),
         }]);
         return;
@@ -397,7 +528,7 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
       }
       setMessages((prev) => [...prev, {
         role: "assistant",
-        content: data.response ?? "Acknowledged.",
+        content: data.response ?? ui.acknowledged,
         timestamp: Date.now(),
       }]);
     } catch (e) {
@@ -426,21 +557,7 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
     setLoading(true);
     await executeCommand(command);
   };
-
-  const isZh = t("nav.connected") === "已连接";
-
-  // Rotating tips
-  const TIPS_ZH = [
-    "写下一章", "审计第5章", "帮我创建一本都市修仙小说",
-    "扫描市场趋势", "导出全书为 epub", "分析文风 → 导入到我的书",
-    "导入已有章节续写", "创建一个玄幻题材的同人", "修订第5章，spot-fix",
-  ];
-  const TIPS_EN = [
-    "write next chapter", "audit chapter 5", "create a LitRPG novel",
-    "scan market trends", "export book as epub", "analyze style → import",
-    "import chapters to continue", "create a progression fantasy fanfic", "revise chapter 5, spot-fix",
-  ];
-  const tips = isZh ? TIPS_ZH : TIPS_EN;
+  const tips = ui.tips;
   const [tipIndex, setTipIndex] = useState(() => Math.floor(Math.random() * tips.length));
 
   useEffect(() => {
@@ -469,13 +586,17 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-[0.2em] font-bold text-muted-foreground">
-                  InkOS Assistant
+                  {ui.assistant}
                 </div>
                 <div className="text-[10px] text-muted-foreground/60 truncate">
-                  {formatSharedSessionContext({
+                  {formatSharedSessionContextWithLabels({
                     activeBookId: sessionMeta.activeBookId ?? activeBookId,
                     automationMode: sessionMeta.automationMode,
                     currentStage: sessionMeta.currentStage,
+                  }, {
+                    noBook: ui.noBook,
+                    draftPrefix: ui.draftPrefix,
+                    defaultAutomationMode: ui.defaultAutomationMode,
                   })}
                 </div>
               </div>
@@ -484,14 +605,14 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
               <button
                 onClick={() => setMessages([])}
                 className="p-1.5 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors group"
-                title="Clear conversation"
+                title={ui.clearConversation}
               >
                 <Trash2 size={14} className="group-hover:animate-[shake_0.3s_ease-in-out]" />
               </button>
               <button
                 onClick={onClose}
                 className="p-1.5 rounded-md text-muted-foreground hover:bg-secondary transition-colors group"
-                title="Close panel"
+                title={ui.closePanel}
               >
                 <PanelRightClose size={14} className="group-hover:translate-x-0.5 transition-transform" />
               </button>
@@ -529,10 +650,15 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
             ref={scrollRef}
             className="flex-1 overflow-y-auto px-4 py-4 space-y-3"
           >
-            {messages.length === 0 && !loading && <EmptyState />}
+            {messages.length === 0 && !loading && <EmptyState title={ui.emptyTitle} hint={ui.emptyHint} />}
 
             {messages.map((msg, i) => (
-              <MessageBubble key={`${msg.timestamp}-${i}`} msg={msg} />
+              <MessageBubble
+                key={`${msg.timestamp}-${i}`}
+                msg={msg}
+                completeLabel={ui.complete}
+                errorLabel={ui.error}
+              />
             ))}
 
             {loading && !messages.some((m) => m.content.startsWith("⋯")) && (
@@ -545,22 +671,22 @@ export function ChatPanel({ open, onClose, t, sse, activeBookId }: {
             <QuickChip
               icon={<Zap size={11} />}
               label={t("dash.writeNext")}
-              onClick={() => void handleQuickCommand(isZh ? "写下一章" : "write next")}
+              onClick={() => void handleQuickCommand(lang === "zh" ? "写下一章" : "write next")}
             />
             <QuickChip
               icon={<Search size={11} />}
               label={t("book.audit")}
-              onClick={() => void handleQuickCommand(isZh ? "审计第1章" : "audit chapter 1")}
+              onClick={() => void handleQuickCommand(lang === "zh" ? "审计第1章" : "audit chapter 1")}
             />
             <QuickChip
               icon={<FileOutput size={11} />}
               label={t("book.export")}
-              onClick={() => void handleQuickCommand(isZh ? "导出全书" : "export book as epub")}
+              onClick={() => void handleQuickCommand(lang === "zh" ? "导出全书" : "export book as epub")}
             />
             <QuickChip
               icon={<TrendingUp size={11} />}
               label={t("nav.radar")}
-              onClick={() => void handleQuickCommand(isZh ? "扫描市场趋势" : "scan market trends")}
+              onClick={() => void handleQuickCommand(lang === "zh" ? "扫描市场趋势" : "scan market trends")}
             />
           </div>
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { BookCreationDraft } from "@actalk/inkos-core";
 import { fetchJson, useApi } from "../hooks/use-api";
 import type { Theme } from "../hooks/use-theme";
-import type { TFunction } from "../hooks/use-i18n";
+import { normalizeStudioLanguage, type StudioLanguage, type TFunction } from "../hooks/use-i18n";
 import { useColors } from "../hooks/use-colors";
 
 interface Nav {
@@ -14,7 +14,7 @@ interface GenreInfo {
   readonly id: string;
   readonly name: string;
   readonly source: "project" | "builtin";
-  readonly language: "zh" | "en";
+  readonly language: StudioLanguage;
 }
 
 interface PlatformOption {
@@ -62,6 +62,8 @@ interface PlatformCopy {
   readonly syncedHint: string;
   readonly helperTitle: string;
   readonly helperBody: string;
+  readonly loadingSharedDraft: string;
+  readonly missingBookId: string;
 }
 
 const PLATFORMS_ZH: ReadonlyArray<PlatformOption> = [
@@ -78,7 +80,14 @@ const PLATFORMS_EN: ReadonlyArray<PlatformOption> = [
   { value: "other", label: "Other" },
 ];
 
-const PAGE_COPY: Record<"zh" | "en", PlatformCopy> = {
+const PLATFORMS_KO: ReadonlyArray<PlatformOption> = [
+  { value: "naver-series", label: "네이버 시리즈" },
+  { value: "kakao-page", label: "카카오페이지" },
+  { value: "munpia", label: "문피아" },
+  { value: "other", label: "기타" },
+];
+
+const PAGE_COPY: Record<StudioLanguage, PlatformCopy> = {
   zh: {
     idleTitle: "从一句模糊想法开始",
     idleBody: "直接描述题材、世界观、主角、核心冲突，或告诉我你想先改哪一块。共享草案会在 TUI 和 Studio Chat 之间同步。",
@@ -96,6 +105,8 @@ const PAGE_COPY: Record<"zh" | "en", PlatformCopy> = {
     syncedHint: "这份草案和 TUI / Studio Chat 共享。",
     helperTitle: "建议这样推进",
     helperBody: "先定世界观和主角，再定核心冲突、简介和卷一方向。想看当前草案时，可以在 TUI 里用 /draft。",
+    loadingSharedDraft: "读取共享草案中…",
+    missingBookId: "创建完成后没有返回书籍 ID。",
   },
   en: {
     idleTitle: "Start from a rough idea",
@@ -114,6 +125,28 @@ const PAGE_COPY: Record<"zh" | "en", PlatformCopy> = {
     syncedHint: "This draft is shared with TUI and Studio Chat.",
     helperTitle: "Recommended flow",
     helperBody: "Lock the world and protagonist first, then settle the conflict, blurb, and volume-one direction. In TUI, use /draft to inspect the same draft.",
+    loadingSharedDraft: "Loading shared draft…",
+    missingBookId: "Create succeeded but no book id was returned.",
+  },
+  ko: {
+    idleTitle: "흐릿한 아이디어 한 줄에서 시작",
+    idleBody: "장르, 세계관, 주인공, 핵심 갈등을 편하게 적어 주세요. 공유 초안은 TUI와 Studio Chat 사이에서 동기화됩니다.",
+    promptLabel: "이 책 초안 다듬기",
+    promptPlaceholder: "예: 항구 도시를 배경으로 한 상업 스릴러를 쓰고 싶어요. 주인공은 해결사 출신입니다.",
+    promptPlaceholderFollowup: "예: 배경을 근미래 항구 도시로 바꾸고, 여주인공은 늦게 등장시키고, 1권은 장부 추적부터 시작해 주세요.",
+    submit: "초안 업데이트",
+    submitting: "처리 중…",
+    create: "현재 초안으로 책 만들기",
+    creating: "생성 중…",
+    discard: "초안 버리기",
+    draftHeading: "현재 foundation 초안",
+    missingHeading: "아직 부족한 핵심 정보",
+    missingHint: "모든 항목을 한 번에 채울 필요는 없지만, 기초가 너무 비어 있으면 바로 책을 만들지 않는 편이 좋습니다.",
+    syncedHint: "이 초안은 TUI / Studio Chat과 공유됩니다.",
+    helperTitle: "추천 진행 순서",
+    helperBody: "먼저 세계관과 주인공을 정하고, 그다음 갈등, 소개문, 1권 방향을 정리하세요. TUI에서는 /draft 로 같은 초안을 확인할 수 있습니다.",
+    loadingSharedDraft: "공유 초안을 불러오는 중…",
+    missingBookId: "생성은 완료됐지만 책 ID를 돌려받지 못했습니다.",
   },
 };
 
@@ -124,12 +157,14 @@ export function pickValidValue(current: string, available: ReadonlyArray<string>
   return available[0] ?? "";
 }
 
-export function defaultChapterWordsForLanguage(language: "zh" | "en"): string {
+export function defaultChapterWordsForLanguage(language: StudioLanguage): string {
   return language === "en" ? "2000" : "3000";
 }
 
-export function platformOptionsForLanguage(language: "zh" | "en"): ReadonlyArray<PlatformOption> {
-  return language === "en" ? PLATFORMS_EN : PLATFORMS_ZH;
+export function platformOptionsForLanguage(language: StudioLanguage): ReadonlyArray<PlatformOption> {
+  if (language === "en") return PLATFORMS_EN;
+  if (language === "ko") return PLATFORMS_KO;
+  return PLATFORMS_ZH;
 }
 
 export function resolveDraftInstruction(input: string, hasDraft: boolean): string {
@@ -157,7 +192,7 @@ export function canCreateFromDraft(draft?: BookCreationDraft): boolean {
 
 export function buildCreationDraftSummary(
   draft: BookCreationDraft,
-  language: "zh" | "en",
+  language: StudioLanguage,
 ): ReadonlyArray<DraftSummaryRow> {
   const rows = language === "en"
     ? [
@@ -169,6 +204,16 @@ export function buildCreationDraftSummary(
         draft.blurb ? { key: "blurb", label: "Blurb", value: draft.blurb } : undefined,
         draft.nextQuestion ? { key: "nextQuestion", label: "Next", value: draft.nextQuestion } : undefined,
       ]
+    : language === "ko"
+      ? [
+          draft.title ? { key: "title", label: "제목", value: draft.title } : undefined,
+          draft.worldPremise ? { key: "worldPremise", label: "세계관", value: draft.worldPremise } : undefined,
+          draft.protagonist ? { key: "protagonist", label: "주인공", value: draft.protagonist } : undefined,
+          draft.conflictCore ? { key: "conflictCore", label: "핵심 갈등", value: draft.conflictCore } : undefined,
+          draft.volumeOutline ? { key: "volumeOutline", label: "권 방향", value: draft.volumeOutline } : undefined,
+          draft.blurb ? { key: "blurb", label: "소개문", value: draft.blurb } : undefined,
+          draft.nextQuestion ? { key: "nextQuestion", label: "다음 단계", value: draft.nextQuestion } : undefined,
+        ]
     : [
         draft.title ? { key: "title", label: "书名", value: draft.title } : undefined,
         draft.worldPremise ? { key: "worldPremise", label: "世界观", value: draft.worldPremise } : undefined,
@@ -246,7 +291,7 @@ export async function waitForBookReady(
 export function BookCreate({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunction }) {
   const c = useColors(theme);
   const { data: project } = useApi<{ language: string }>("/project");
-  const projectLang = (project?.language ?? "zh") as "zh" | "en";
+  const projectLang = normalizeStudioLanguage(project?.language);
   const copy = PAGE_COPY[projectLang];
 
   const [draft, setDraft] = useState<BookCreationDraft | undefined>();
@@ -341,7 +386,7 @@ export function BookCreate({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
       const data = await runAgentInstruction("/create");
       const bookId = data.session?.activeBookId;
       if (!bookId) {
-        throw new Error(projectLang === "zh" ? "创建完成后没有返回书籍 ID。" : "Create succeeded but no book id was returned.");
+        throw new Error(copy.missingBookId);
       }
       setStatus(data.response ?? null);
       setDraft(undefined);
@@ -408,7 +453,7 @@ export function BookCreate({ nav, theme, t }: { nav: Nav; theme: Theme; t: TFunc
             </div>
 
             {loadingDraft ? (
-              <div className="text-sm text-muted-foreground">{projectLang === "zh" ? "读取共享草案中…" : "Loading shared draft…"}</div>
+              <div className="text-sm text-muted-foreground">{copy.loadingSharedDraft}</div>
             ) : draft ? (
               <div className="space-y-4">
                 {summaryRows.length > 0 ? (
