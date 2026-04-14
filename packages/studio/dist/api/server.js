@@ -484,7 +484,12 @@ export function createStudioServer(initialConfig, root) {
                 tools,
                 activeBookId,
             });
-            const response = result.responseText ?? "Acknowledged.";
+            const response = result.responseText
+                ?? (cachedConfig.language === "ko"
+                    ? "확인했습니다."
+                    : cachedConfig.language === "en"
+                        ? "Acknowledged."
+                        : "已收到。");
             broadcast("agent:complete", { instruction, activeBookId, response });
             return c.json({ response, session: result.session, request: result.request });
         }

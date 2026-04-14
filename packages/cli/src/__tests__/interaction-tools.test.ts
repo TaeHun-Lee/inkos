@@ -59,6 +59,7 @@ describe("interaction tools adapter", () => {
       loadChapterIndex: vi.fn(async () => []),
       saveChapterIndex: vi.fn(async () => undefined),
       listBooks: vi.fn(async () => ["harbor"]),
+      loadProjectConfig: vi.fn(async () => ({ language: "en" as const })),
     };
 
     const tools = createInteractionToolsFromDeps(projectRoot, pipeline, state);
@@ -92,6 +93,7 @@ describe("interaction tools adapter", () => {
       loadChapterIndex: vi.fn(async () => []),
       saveChapterIndex: vi.fn(async () => undefined),
       listBooks: vi.fn(async () => ["harbor"]),
+      loadProjectConfig: vi.fn(async () => ({ language: "en" as const })),
     };
 
     const tools = createInteractionToolsFromDeps(projectRoot, pipeline, state);

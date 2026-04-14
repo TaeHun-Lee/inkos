@@ -53,6 +53,7 @@ describe("interaction tools adapter", () => {
             loadChapterIndex: vi.fn(async () => []),
             saveChapterIndex: vi.fn(async () => undefined),
             listBooks: vi.fn(async () => ["harbor"]),
+            loadProjectConfig: vi.fn(async () => ({ language: "en" })),
         };
         const tools = createInteractionToolsFromDeps(projectRoot, pipeline, state);
         await tools.writeNextChapter("harbor");
@@ -82,6 +83,7 @@ describe("interaction tools adapter", () => {
             loadChapterIndex: vi.fn(async () => []),
             saveChapterIndex: vi.fn(async () => undefined),
             listBooks: vi.fn(async () => ["harbor"]),
+            loadProjectConfig: vi.fn(async () => ({ language: "en" })),
         };
         const tools = createInteractionToolsFromDeps(projectRoot, pipeline, state);
         await tools.updateCurrentFocus("harbor", "# Current Focus\n\nBring focus back to the old case.\n");

@@ -23,9 +23,11 @@ export function buildStudioBookConfig(body, now) {
         chapterWordCount: body.chapterWordCount ?? 3000,
         ...(body.language === "en"
             ? { language: "en" }
-            : body.language === "zh"
-                ? { language: "zh" }
-                : {}),
+            : body.language === "ko"
+                ? { language: "ko" }
+                : body.language === "zh"
+                    ? { language: "zh" }
+                    : {}),
         createdAt: now,
         updatedAt: now,
     };

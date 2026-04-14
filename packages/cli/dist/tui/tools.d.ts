@@ -1,6 +1,6 @@
 import { PipelineRunner, StateManager, type InteractionRuntimeTools } from "@actalk/inkos-core";
 type CliPipelineLike = Pick<PipelineRunner, "writeNextChapter" | "reviseDraft">;
-type CliStateLike = Pick<StateManager, "ensureControlDocuments" | "bookDir" | "loadBookConfig" | "loadChapterIndex" | "saveChapterIndex" | "listBooks">;
+type CliStateLike = Pick<StateManager, "ensureControlDocuments" | "bookDir" | "loadBookConfig" | "loadChapterIndex" | "saveChapterIndex" | "listBooks" | "loadProjectConfig">;
 type CliInteractionToolHooks = {
     readonly onChatTextDelta?: (text: string) => void;
     readonly getChatRequestOptions?: () => {

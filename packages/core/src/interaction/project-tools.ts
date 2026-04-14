@@ -35,6 +35,18 @@ type InstrumentablePipelineLike = PipelineLike & {
   };
 };
 
+type BookCreationDraftInput = Pick<BookCreationDraft, "concept"> & Partial<BookCreationDraft>;
+
+type ProjectInteractionTools = Omit<InteractionRuntimeTools, "developBookDraft" | "createBook" | "exportBook" | "chat"> & {
+  readonly developBookDraft: (
+    input: string,
+    existingDraft?: BookCreationDraftInput,
+  ) => Promise<unknown>;
+  readonly createBook: NonNullable<InteractionRuntimeTools["createBook"]>;
+  readonly exportBook: NonNullable<InteractionRuntimeTools["exportBook"]>;
+  readonly chat: NonNullable<InteractionRuntimeTools["chat"]>;
+};
+
 type InteractionLanguage = "zh" | "en" | "ko";
 
 function normalizePlatform(platform?: string): Platform {
@@ -479,8 +491,30 @@ export function createInteractionToolsFromDeps(
       readonly maxTokens?: number;
     };
   },
-): InteractionRuntimeTools {
-  const instrumentedPipeline = pipeline as InstrumentablePipelineLike;
+): ProjectInteractionTools;
+export function createInteractionToolsFromDeps(
+  pipeline: InstrumentablePipelineLike,
+  state: StateLike,
+  hooks?: {
+    readonly onChatTextDelta?: (text: string) => void;
+    readonly getChatRequestOptions?: () => {
+      readonly temperature?: number;
+      readonly maxTokens?: number;
+    };
+  },
+): ProjectInteractionTools;
+export function createInteractionToolsFromDeps(
+  pipeline: PipelineLike,
+  state: StateLike,
+  hooks?: {
+    readonly onChatTextDelta?: (text: string) => void;
+    readonly getChatRequestOptions?: () => {
+      readonly temperature?: number;
+      readonly maxTokens?: number;
+    };
+  },
+): ProjectInteractionTools {
+  const instrumentedPipeline = pipeline as PipelineLike & Partial<InstrumentablePipelineLike>;
   const normalizeInteractionLanguage = (value: unknown): InteractionLanguage =>
     value === "en" || value === "ko" || value === "zh" ? value : "zh";
   const resolveInteractionLanguage = async (bookId?: string): Promise<InteractionLanguage> => {
