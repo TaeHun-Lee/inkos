@@ -3,6 +3,7 @@ import {
   AutomationModeSchema,
   BookCreationDraftSchema,
   InteractionIntentTypeSchema,
+  InteractionRequestSchema,
   ExecutionStatusSchema,
   InteractionSessionSchema,
   bindActiveBook,
@@ -151,5 +152,24 @@ describe("interaction models", () => {
     const withDraft = updateCreationDraft(session, draft);
     expect(withDraft.creationDraft?.title).toBe("夜港账本");
     expect(clearCreationDraft(withDraft).creationDraft).toBeUndefined();
+  });
+
+  it("accepts Korean language fields in creation drafts and interaction requests", () => {
+    const draft = BookCreationDraftSchema.parse({
+      concept: "현대 판타지 성장물",
+      language: "ko",
+    });
+    const request = InteractionRequestSchema.parse({
+      intent: "create_book",
+      title: "회귀 상인",
+      genre: "regression",
+      platform: "naver",
+      language: "ko",
+      targetChapters: 200,
+      chapterWordCount: 5000,
+    });
+
+    expect(draft.language).toBe("ko");
+    expect(request.language).toBe("ko");
   });
 });

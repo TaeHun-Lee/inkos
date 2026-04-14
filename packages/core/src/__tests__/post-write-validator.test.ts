@@ -54,7 +54,7 @@ describe("validatePostWrite", () => {
       content: string,
       genreProfile: GenreProfile,
       bookRules: null,
-      languageOverride?: "zh" | "en",
+      languageOverride?: "zh" | "en" | "ko",
     ) => ReadonlyArray<PostWriteViolation>;
 
     const result = validateWithLanguage(content, baseProfile, null, "en");
@@ -193,6 +193,18 @@ describe("validatePostWrite", () => {
     const result = validatePostWrite(content, baseProfile, null, "en");
     expect(findRule(result, "Dialogue pressure")).toBeDefined();
     expect(findRule(result, "Dialogue pressure")?.severity).toBe("warning");
+  });
+
+  it("detects Korean translationese and AI cliches", () => {
+    const content = [
+      "그것은 매우 이상한 일이었다.",
+      "그녀는 자신의 방으로 걸어갔다.",
+      "깊은 한숨을 내쉬며 입술을 깨물었다.",
+    ].join(" ");
+
+    const result = validatePostWrite(content, baseProfile, null, "ko");
+    expect(findRule(result, "translationese")).toBeDefined();
+    expect(findRule(result, "ai-korean-patterns")).toBeDefined();
   });
 
   it("detects paragraph density drift against recent chapters", () => {

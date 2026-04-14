@@ -135,7 +135,7 @@ function buildBookConfig(input: {
   readonly title: string;
   readonly genre?: string;
   readonly platform?: string;
-  readonly language?: "zh" | "en";
+  readonly language?: "zh" | "en" | "ko";
   readonly chapterWordCount?: number;
   readonly targetChapters?: number;
 }): BookConfig {

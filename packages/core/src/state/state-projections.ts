@@ -10,14 +10,23 @@ import {
 
 export function renderHooksProjection(
   state: HooksState,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): string {
-  const title = language === "en" ? "# Pending Hooks" : "# 伏笔池";
+  const title = language === "en"
+    ? "# Pending Hooks"
+    : language === "ko"
+      ? "# 복선 현황"
+      : "# 伏笔池";
   const headers = language === "en"
     ? [
       "| hook_id | start_chapter | type | status | last_advanced_chapter | expected_payoff | payoff_timing | notes |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    : language === "ko"
+      ? [
+        "| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+      ]
     : [
       "| hook_id | 起始章节 | 类型 | 状态 | 最近推进 | 预期回收 | 回收节奏 | 备注 |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -47,14 +56,23 @@ export function renderHooksProjection(
 
 export function renderChapterSummariesProjection(
   state: ChapterSummariesState,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): string {
-  const title = language === "en" ? "# Chapter Summaries" : "# 章节摘要";
+  const title = language === "en"
+    ? "# Chapter Summaries"
+    : language === "ko"
+      ? "# 화별 요약"
+      : "# 章节摘要";
   const headers = language === "en"
     ? [
       "| Chapter | Title | Characters | Key Events | State Changes | Hook Activity | Mood | Chapter Type |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    : language === "ko"
+      ? [
+        "| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+      ]
     : [
       "| 章节 | 标题 | 出场人物 | 关键事件 | 状态变化 | 伏笔动态 | 情绪基调 | 章节类型 |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -80,7 +98,7 @@ export function renderChapterSummariesProjection(
 
 export function renderCurrentStateProjection(
   state: CurrentStateState,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): string {
   const layout = language === "en"
     ? {
@@ -98,6 +116,22 @@ export function renderCurrentStateProjection(
       placeholders: "(not set)",
       additionalTitle: "## Additional State",
     }
+    : language === "ko"
+      ? {
+        title: "# 현재 상태",
+        tableHeader: "| 항목 | 값 |",
+        labels: {
+          chapter: "현재 화수",
+          location: "현재 위치",
+          protagonistState: "주인공 상태",
+          goal: "현재 목표",
+          constraint: "현재 제약",
+          alliances: "현재 관계",
+          conflict: "현재 갈등",
+        },
+        placeholders: "(미설정)",
+        additionalTitle: "## 추가 상태",
+      }
     : {
       title: "# 当前状态",
       tableHeader: "| 字段 | 值 |",
@@ -117,27 +151,27 @@ export function renderCurrentStateProjection(
   const slots = [
     {
       label: layout.labels.location,
-      aliases: ["Current Location", "当前位置"],
+      aliases: ["Current Location", "当前位置", "현재 위치"],
     },
     {
       label: layout.labels.protagonistState,
-      aliases: ["Protagonist State", "主角状态"],
+      aliases: ["Protagonist State", "主角状态", "주인공 상태"],
     },
     {
       label: layout.labels.goal,
-      aliases: ["Current Goal", "当前目标"],
+      aliases: ["Current Goal", "当前目标", "현재 목표"],
     },
     {
       label: layout.labels.constraint,
-      aliases: ["Current Constraint", "当前限制"],
+      aliases: ["Current Constraint", "当前限制", "현재 제약"],
     },
     {
       label: layout.labels.alliances,
-      aliases: ["Current Alliances", "Current Relationships", "当前敌我"],
+      aliases: ["Current Alliances", "Current Relationships", "当前敌我", "현재 관계"],
     },
     {
       label: layout.labels.conflict,
-      aliases: ["Current Conflict", "当前冲突"],
+      aliases: ["Current Conflict", "当前冲突", "현재 갈등"],
     },
   ] as const;
 

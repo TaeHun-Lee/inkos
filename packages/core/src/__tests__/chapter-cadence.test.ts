@@ -84,4 +84,46 @@ describe("analyzeChapterCadence", () => {
     expect(analysis.moodPressure).toBeUndefined();
     expect(analysis.titlePressure).toBeUndefined();
   });
+
+  it("tracks repeated Korean title anchors with whitespace tokenization", () => {
+    const analysis = analyzeChapterCadence({
+      language: "ko",
+      rows: [
+        {
+          chapter: 1,
+          title: "회귀 전야",
+          mood: "긴장, 압박",
+          chapterType: "도입",
+        },
+        {
+          chapter: 2,
+          title: "회귀 이후",
+          mood: "냉랭, 위기",
+          chapterType: "전환",
+        },
+        {
+          chapter: 3,
+          title: "회귀 선언",
+          mood: "숨막힘, 대치",
+          chapterType: "충돌",
+        },
+        {
+          chapter: 4,
+          title: "회귀 증언",
+          mood: "불길, 팽팽",
+          chapterType: "폭로",
+        },
+      ],
+    });
+
+    expect(analysis.titlePressure).toEqual(expect.objectContaining({
+      repeatedToken: "회귀",
+      pressure: "high",
+      count: 4,
+    }));
+    expect(analysis.moodPressure).toEqual(expect.objectContaining({
+      pressure: "high",
+      highTensionStreak: 4,
+    }));
+  });
 });

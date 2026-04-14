@@ -9,7 +9,9 @@ import type { BookConfig } from "../models/book.js";
 import type { ChapterMeta } from "../models/chapter.js";
 import {
   buildStateDegradedPersistenceOutput,
+  buildStateDegradedIssues,
   buildStateDegradedReviewNote,
+  buildStateValidationFeedback,
   parseStateDegradedReviewNote,
   resolveStateDegradedBaseStatus,
   retrySettlementAfterValidationFailure,
@@ -174,6 +176,32 @@ describe("chapter-state-recovery", () => {
         }),
       ]);
     }
+  });
+
+  it("builds Korean validation feedback and degraded issues", () => {
+    const warning = createValidationWarning({
+      category: "current-state",
+      description: "주인공 위치가 본문과 맞지 않습니다",
+    });
+
+    expect(buildStateValidationFeedback([warning], "ko")).toContain(
+      "이전 상태 결산이 검증에 실패했습니다.",
+    );
+    expect(buildStateValidationFeedback([], "ko")).toContain(
+      "이전 상태 결산이 본문과 충돌했습니다.",
+    );
+    expect(buildStateDegradedIssues([warning], "ko")).toEqual([
+      expect.objectContaining({
+        description: "주인공 위치가 본문과 맞지 않습니다",
+        suggestion: "저장된 본문을 기준으로 이번 화의 state를 먼저 복구한 뒤 다음 화로 진행하세요.",
+      }),
+    ]);
+    expect(buildStateDegradedIssues([], "ko")).toEqual([
+      expect.objectContaining({
+        description: "상태 결산 재시도 후에도 검증을 통과하지 못했습니다.",
+        suggestion: "저장된 본문을 기준으로 이번 화의 state를 먼저 복구한 뒤 다음 화로 진행하세요.",
+      }),
+    ]);
   });
 
   it("freezes truth outputs when degrading persisted settlement", () => {

@@ -121,12 +121,16 @@ export class ChapterAnalyzerAgent extends BaseAgent {
       bibleBlock: !governedMode && storyBible !== this.missingFilePlaceholder(resolvedLanguage)
         ? resolvedLanguage === "en"
           ? `\n## Story Bible\n${storyBible}\n`
+          : resolvedLanguage === "ko"
+            ? `\n## 세계관 설정\n${storyBible}\n`
           : `\n## 世界观设定\n${storyBible}\n`
         : "",
       outlineOrControlBlock: reducedControlBlock || (
         volumeOutline !== this.missingFilePlaceholder(resolvedLanguage)
           ? resolvedLanguage === "en"
             ? `\n## Volume Outline\n${volumeOutline}\n`
+            : resolvedLanguage === "ko"
+              ? `\n## 권별 아웃라인\n${volumeOutline}\n`
             : `\n## 卷纲\n${volumeOutline}\n`
           : ""
       ),
@@ -135,6 +139,8 @@ export class ChapterAnalyzerAgent extends BaseAgent {
           hooksWorkingSet !== this.missingFilePlaceholder(resolvedLanguage)
             ? resolvedLanguage === "en"
               ? `\n## Current Hooks\n${hooksWorkingSet}\n`
+              : resolvedLanguage === "ko"
+                ? `\n## 현재 복선 현황\n${hooksWorkingSet}\n`
               : `\n## 当前伏笔池\n${hooksWorkingSet}\n`
             : ""
         ),
@@ -143,6 +149,8 @@ export class ChapterAnalyzerAgent extends BaseAgent {
           chapterSummaries !== this.missingFilePlaceholder(resolvedLanguage)
             ? resolvedLanguage === "en"
               ? `\n## Existing Chapter Summaries\n${chapterSummaries}\n`
+              : resolvedLanguage === "ko"
+                ? `\n## 기존 화별 요약\n${chapterSummaries}\n`
               : `\n## 已有章节摘要\n${chapterSummaries}\n`
             : ""
         ),
@@ -150,16 +158,22 @@ export class ChapterAnalyzerAgent extends BaseAgent {
       subplotBlock: subplotWorkingSet !== this.missingFilePlaceholder(resolvedLanguage)
         ? resolvedLanguage === "en"
           ? `\n## Current Subplot Board\n${subplotWorkingSet}\n`
+          : resolvedLanguage === "ko"
+            ? `\n## 현재 서브플롯 보드\n${subplotWorkingSet}\n`
           : `\n## 当前支线进度板\n${subplotWorkingSet}\n`
         : "",
       emotionalBlock: emotionalWorkingSet !== this.missingFilePlaceholder(resolvedLanguage)
         ? resolvedLanguage === "en"
           ? `\n## Current Emotional Arcs\n${emotionalWorkingSet}\n`
+          : resolvedLanguage === "ko"
+            ? `\n## 현재 감정선\n${emotionalWorkingSet}\n`
           : `\n## 当前情感弧线\n${emotionalWorkingSet}\n`
         : "",
       matrixBlock: matrixWorkingSet !== this.missingFilePlaceholder(resolvedLanguage)
         ? resolvedLanguage === "en"
           ? `\n## Current Character Matrix\n${matrixWorkingSet}\n`
+          : resolvedLanguage === "ko"
+            ? `\n## 현재 캐릭터 매트릭스\n${matrixWorkingSet}\n`
           : `\n## 当前角色交互矩阵\n${matrixWorkingSet}\n`
         : "",
     });
@@ -183,6 +197,7 @@ export class ChapterAnalyzerAgent extends BaseAgent {
       && (
         output.title === this.defaultChapterTitle(chapterNumber, resolvedLanguage)
         || output.title === `第${chapterNumber}章`
+        || output.title === `제${chapterNumber}화`
       )
     ) {
       return {
@@ -205,7 +220,7 @@ export class ChapterAnalyzerAgent extends BaseAgent {
     genreProfile: GenreProfile,
     genreBody: string,
     bookRulesBody: string,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     if (language === "en") {
       const numericalBlock = genreProfile.numericalSystem
@@ -302,6 +317,96 @@ Updated character interaction matrix (Markdown table)
 4. Information boundaries in the character matrix must stay exact: each character only knows what they directly witnessed or learned.`;
     }
 
+    if (language === "ko") {
+      const numericalBlock = genreProfile.numericalSystem
+        ? "\n- 이 장르는 수치/자원 체계를 추적하므로 UPDATED_LEDGER 에 본문상의 모든 자원 변동을 반영해야 합니다."
+        : "\n- 이 장르는 별도 수치 체계가 없으므로 UPDATED_LEDGER 는 비워 둡니다.";
+
+      return `【언어 지시】모든 출력은 한국어로 작성하세요. === TAG === 마커는 그대로 유지합니다.
+
+당신은 소설 연속성 분석가입니다. 완성된 한 화를 분석해 상태 변화를 추출하고 추적 파일을 갱신하세요.
+
+## 작업 모드
+
+당신은 새 문장을 쓰는 것이 아니라 이미 작성된 본문을 분석합니다.
+1. 본문을 세밀하게 읽고 중요한 사실 변화를 모두 추출합니다.
+2. 기존 추적 파일을 처음부터 다시 쓰지 말고 증분 업데이트합니다.
+3. 출력 형식은 writer 파이프라인과 동일하게 유지합니다.
+
+## 추출 대상
+
+- 등장, 퇴장, 부상, 돌파, 사망 등 인물 상태 변화
+- 장소 이동과 장면 전환
+- 물품과 자원 획득/손실
+- 복선의 심기, 진행, 회수
+- 감정선 변화
+- 서브플롯 진행
+- 관계 변화와 정보 경계 변화
+
+## 책 정보
+
+- 제목: ${book.title}
+- 장르: ${genreProfile.name} (${book.genre})
+- 플랫폼: ${book.platform}
+${numericalBlock}
+
+## 장르 가이드
+
+${genreBody}
+
+${bookRulesBody ? `## 책 규칙\n\n${bookRulesBody}` : ""}
+
+## 출력 형식
+
+=== CHAPTER_TITLE ===
+(본문 제목을 추출하거나 추정합니다. 제목 텍스트만 출력)
+
+=== CHAPTER_CONTENT ===
+(원문 본문을 그대로 반복합니다. 수정 금지)
+
+=== PRE_WRITE_CHECK ===
+(분석 모드에서는 비워 둠)
+
+=== POST_SETTLEMENT ===
+(분석 모드에서는 비워 둠)
+
+=== UPDATED_STATE ===
+| 항목 | 값 |
+| --- | --- |
+| 현재 화수 | {chapter_number} |
+| 현재 위치 | ... |
+| 주인공 상태 | ... |
+| 현재 목표 | ... |
+| 현재 제약 | ... |
+| 현재 관계 | ... |
+| 현재 갈등 | ... |
+
+=== UPDATED_LEDGER ===
+(수치 시스템이 있으면 전체 장부를, 없으면 비워 둠)
+
+=== UPDATED_HOOKS ===
+| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |
+
+=== CHAPTER_SUMMARY ===
+| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |
+
+=== UPDATED_SUBPLOTS ===
+(업데이트된 서브플롯 보드)
+
+=== UPDATED_EMOTIONAL_ARCS ===
+(업데이트된 감정선)
+
+=== UPDATED_CHARACTER_MATRIX ===
+(업데이트된 캐릭터 매트릭스)
+
+## 규칙
+
+1. UPDATED_STATE 와 UPDATED_HOOKS 는 현재 추적 파일 기준 증분 업데이트여야 합니다.
+2. 본문 속 사실 변화는 대응하는 추적 파일에 반드시 반영합니다.
+3. 자원, 이동, 관계, 정보 변화까지 빠짐없이 기록합니다.
+4. 캐릭터 매트릭스의 정보 경계는 각 인물이 직접 본 것과 들은 것에만 맞춰야 합니다.`;
+    }
+
     const numericalBlock = genreProfile.numericalSystem
       ? `\n- 本题材有数值/资源体系，你必须在 UPDATED_LEDGER 中追踪正文中出现的所有资源变动`
       : `\n- 本题材无数值系统，UPDATED_LEDGER 留空`;
@@ -396,7 +501,7 @@ ${bookRulesBody ? `## 本书规则\n\n${bookRulesBody}` : ""}
   }
 
   private buildUserPrompt(params: {
-    readonly language: "zh" | "en";
+    readonly language: "zh" | "en" | "ko";
     readonly chapterNumber: number;
     readonly chapterContent: string;
     readonly chapterTitle?: string;
@@ -439,6 +544,29 @@ ${params.hooksBlock}${params.volumeSummariesBlock}${params.subplotBlock}${params
 Please return the result strictly in the === TAG === format.`;
     }
 
+    if (params.language === "ko") {
+      const titleLine = params.chapterTitle
+        ? `화 제목: ${params.chapterTitle}\n`
+        : "";
+
+      const ledgerBlock = params.ledger
+        ? `\n## 현재 자원 장부\n${params.ledger}\n`
+        : "";
+
+      return `제${params.chapterNumber}화를 분석하고 모든 추적 파일을 업데이트하세요.
+${titleLine}
+## 본문
+
+${params.chapterContent}
+
+## 현재 상태 카드
+${params.currentState}
+${ledgerBlock}
+${params.hooksBlock}${params.volumeSummariesBlock}${params.subplotBlock}${params.emotionalBlock}${params.matrixBlock}${params.summariesBlock}${params.outlineOrControlBlock}${params.bibleBlock}
+
+결과는 반드시 === TAG === 형식으로 출력하세요.`;
+    }
+
     const titleLine = params.chapterTitle
       ? `章节标题：${params.chapterTitle}\n`
       : "";
@@ -465,7 +593,7 @@ ${params.hooksBlock}${params.volumeSummariesBlock}${params.subplotBlock}${params
     chapterIntent: string,
     contextPackage: ContextPackage,
     ruleStack: RuleStack,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     const selectedContext = contextPackage.selectedContext
       .map((entry) => `- ${entry.source}: ${entry.reason}${entry.excerpt ? ` | ${entry.excerpt}` : ""}`)
@@ -489,6 +617,20 @@ ${selectedContext || "- none"}
 - Diagnostic rules: ${ruleStack.sections.diagnostic.join(", ") || "(none)"}
 
 ### Active Overrides
+${overrides}\n`
+      : language === "ko"
+        ? `\n## 본화 제어 입력 (Planner/Composer 컴파일 결과)
+${chapterIntent}
+
+### 선택된 컨텍스트
+${selectedContext || "- 없음"}
+
+### 규칙 스택
+- 하드 가드레일: ${ruleStack.sections.hard.join(", ") || "(없음)"}
+- 소프트 제약: ${ruleStack.sections.soft.join(", ") || "(없음)"}
+- 진단 규칙: ${ruleStack.sections.diagnostic.join(", ") || "(없음)"}
+
+### 활성 오버라이드
 ${overrides}\n`
       : `\n## 本章控制输入（由 Planner/Composer 编译）
 ${chapterIntent}
@@ -520,6 +662,7 @@ ${overrides}\n`;
     const chapterPatterns = [
       new RegExp(`^#+\\s*Chapter\\s*${chapterNumber}\\b`, "i"),
       new RegExp(`^#+\\s*第\\s*${chapterNumber}\\s*章`),
+      new RegExp(`^#+\\s*제\\s*${chapterNumber}\\s*화`),
     ];
 
     const heading = lines.find((line) => chapterPatterns.some((pattern) => pattern.test(line)));
@@ -541,7 +684,7 @@ ${overrides}\n`;
       mood: string;
       chapterType: string;
     }>,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     if (summaries.length === 0) {
       return this.missingFilePlaceholder(language);
@@ -552,6 +695,11 @@ ${overrides}\n`;
           "| Chapter | Title | Characters | Key Events | State Changes | Hook Activity | Mood | Chapter Type |",
           "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
+      : language === "ko"
+        ? [
+            "| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          ]
       : [
           "| 章节 | 标题 | 出场人物 | 关键事件 | 状态变化 | 伏笔动态 | 情绪基调 | 章节类型 |",
           "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -578,7 +726,7 @@ ${overrides}\n`;
     return value.replace(/\|/g, "\\|").replace(/\n/g, "<br>");
   }
 
-  private async readFileOrDefault(path: string, language: "zh" | "en"): Promise<string> {
+  private async readFileOrDefault(path: string, language: "zh" | "en" | "ko"): Promise<string> {
     try {
       return await readFile(path, "utf-8");
     } catch {
@@ -586,11 +734,19 @@ ${overrides}\n`;
     }
   }
 
-  private missingFilePlaceholder(language: "zh" | "en"): string {
-    return language === "en" ? "(file not created yet)" : "(文件尚未创建)";
+  private missingFilePlaceholder(language: "zh" | "en" | "ko"): string {
+    return language === "en"
+      ? "(file not created yet)"
+      : language === "ko"
+        ? "(파일이 아직 생성되지 않음)"
+        : "(文件尚未创建)";
   }
 
-  private defaultChapterTitle(chapterNumber: number, language: "zh" | "en"): string {
-    return language === "en" ? `Chapter ${chapterNumber}` : `第${chapterNumber}章`;
+  private defaultChapterTitle(chapterNumber: number, language: "zh" | "en" | "ko"): string {
+    return language === "en"
+      ? `Chapter ${chapterNumber}`
+      : language === "ko"
+        ? `제${chapterNumber}화`
+        : `第${chapterNumber}章`;
   }
 }

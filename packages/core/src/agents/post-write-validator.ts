@@ -56,22 +56,51 @@ const COLLECTIVE_SHOCK_PATTERNS = [
   /(?:全场|一片)[，,]?(?:寂静|哗然|沸腾|震动)/,
 ];
 
+const KOREAN_TRANSLATIONESE_PATTERNS = [
+  /그것은\s.+(?:이었다|였다|이다)/,
+  /에 의해(?:서)?/,
+  /(?:하는|되는)\s+것(?:은)?\s.+(?:이다|였다)/,
+  /할 수 있었다/,
+  /(?:자신|그는|그녀는|그의|그녀의|그를|그녀를)\s/,
+  /라는 사실(?:을|이)/,
+];
+
+const KOREAN_AI_PATTERNS = [
+  /깊은 한숨을 내쉬/,
+  /주먹을 불끈 쥐/,
+  /눈빛이 흔들리/,
+  /입술을 깨물/,
+  /심장이 요동치/,
+  /(?:미소|웃음)(?:를|을)?\s*(?:짓|머금|띠)/,
+  /어둠이?\s*(?:내리|드리우|깔리)/,
+  /침묵이?\s*(?:감돌|흘|내리)/,
+  /(?:고개|머리)(?:를|을)\s*(?:끄덕|젓)/,
+];
+
+const KOREAN_EMOTION_TELLING_PATTERNS = [
+  /(?:슬픔|슬펐|기쁨|기뻤|분노|공포|두려움)(?:을|를|이|가)\s*느끼/,
+  /(?:슬픔|슬펐|기쁨|기뻤|분노|공포|두려움)에\s*(?:휩싸|사로잡|빠지)/,
+];
+
 // --- Validator ---
 
 export function validatePostWrite(
   content: string,
   genreProfile: GenreProfile,
   bookRules: BookRules | null,
-  languageOverride?: "zh" | "en",
+  languageOverride?: "zh" | "en" | "ko",
 ): ReadonlyArray<PostWriteViolation> {
-  const violations: PostWriteViolation[] = [];
-
-  // Skip Chinese-specific rules for English content
-  const isEnglish = (languageOverride ?? genreProfile.language) === "en";
-  if (isEnglish) {
-    // For English, only run book-specific prohibitions and paragraph length check
+  const resolvedLanguage = languageOverride ?? genreProfile.language;
+  if (resolvedLanguage === "en") {
     return validatePostWriteEnglish(content, genreProfile, bookRules);
   }
+  if (resolvedLanguage === "ko") {
+    return validatePostWriteKorean(content, genreProfile, bookRules);
+  }
+
+  const violations: PostWriteViolation[] = [];
+
+  const isEnglish = false;
 
   // 1. 硬性禁令: "不是…而是…" 句式
   if (/不是[^，。！？\n]{0,30}[，,]?\s*而是/.test(content)) {
@@ -281,16 +310,20 @@ export function validatePostWrite(
 export function detectCrossChapterRepetition(
   currentContent: string,
   recentChaptersContent: string,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): ReadonlyArray<PostWriteViolation> {
   if (!recentChaptersContent || recentChaptersContent.length < 100) return [];
 
   const violations: PostWriteViolation[] = [];
-  const isEnglish = language === "en";
+  const isWordLanguage = language === "en" || language === "ko";
 
-  if (isEnglish) {
+  if (isWordLanguage) {
     // Extract 3-word phrases from current chapter
-    const words = currentContent.toLowerCase().replace(/[^\w\s']/g, "").split(/\s+/).filter(w => w.length > 2);
+    const words = currentContent
+      .toLowerCase()
+      .replace(language === "ko" ? /[^a-z0-9가-힣\s']/g : /[^\w\s']/g, "")
+      .split(/\s+/)
+      .filter(w => w.length > 1);
     const phraseCounts = new Map<string, number>();
     for (let i = 0; i < words.length - 2; i++) {
       const phrase = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
@@ -306,10 +339,14 @@ export function detectCrossChapterRepetition(
     }
     if (crossRepeats.length >= 3) {
       violations.push({
-        rule: "Cross-chapter repetition",
+        rule: language === "ko" ? "화간 반복" : "Cross-chapter repetition",
         severity: "warning",
-        description: `${crossRepeats.length} repeated phrases also found in recent chapters: ${crossRepeats.slice(0, 5).join(", ")}`,
-        suggestion: "Vary action verbs and descriptive phrases to avoid cross-chapter repetition",
+        description: language === "ko"
+          ? `최근 화에도 반복된 구절이 ${crossRepeats.length}개 있습니다: ${crossRepeats.slice(0, 5).join(", ")}`
+          : `${crossRepeats.length} repeated phrases also found in recent chapters: ${crossRepeats.slice(0, 5).join(", ")}`,
+        suggestion: language === "ko"
+          ? "행동 동사와 묘사 구절을 바꿔 화간 반복을 줄이세요."
+          : "Vary action verbs and descriptive phrases to avoid cross-chapter repetition",
       });
     }
   } else {
@@ -345,7 +382,7 @@ export function detectCrossChapterRepetition(
 export function detectParagraphLengthDrift(
   currentContent: string,
   recentChaptersContent: string,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): ReadonlyArray<PostWriteViolation> {
   if (!recentChaptersContent || recentChaptersContent.trim().length === 0) return [];
 
@@ -372,6 +409,13 @@ export function detectParagraphLengthDrift(
           description: `Average paragraph length dropped from ${Math.round(recent.averageLength)} to ${Math.round(current.averageLength)} characters (${dropPercent}% shorter) compared with recent chapters.`,
           suggestion: "Let action, observation, and reaction share paragraphs more often instead of cutting every beat into a single short line.",
         }
+      : language === "ko"
+        ? {
+            rule: "문단 밀도 이탈",
+            severity: "warning",
+            description: `최근 화 평균 문단 길이 ${Math.round(recent.averageLength)}자에서 이번 화 ${Math.round(current.averageLength)}자로 ${dropPercent}% 줄었습니다.`,
+            suggestion: "모든 비트를 한 줄씩 끊지 말고 행동, 관찰, 반응을 묶어 문단 층위를 회복하세요.",
+          }
       : {
           rule: "段落密度漂移",
           severity: "warning",
@@ -379,6 +423,123 @@ export function detectParagraphLengthDrift(
           suggestion: "不要把每个动作都切成单独短句；适当把动作、观察和反应并入同一段，恢复段落层次。",
         },
   ];
+}
+
+function validatePostWriteKorean(
+  content: string,
+  genreProfile: GenreProfile,
+  bookRules: BookRules | null,
+): ReadonlyArray<PostWriteViolation> {
+  const violations: PostWriteViolation[] = [];
+
+  for (const pattern of KOREAN_TRANSLATIONESE_PATTERNS) {
+    const match = content.match(pattern);
+    if (match) {
+      violations.push({
+        rule: "translationese",
+        severity: "warning",
+        description: `번역투 표현이 감지되었습니다: "${match[0]}"`,
+        suggestion: "영어식 구조를 직역하지 말고 자연스러운 한국어 문장으로 다시 쓰세요.",
+      });
+      break;
+    }
+  }
+
+  const koreanSentences = content
+    .split(/[.!?\n]/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+
+  const particleSentence = koreanSentences.find((sentence) =>
+    /의.{0,12}의.{0,12}의/.test(sentence) || /(?:을|를).{0,12}(?:을|를)/.test(sentence),
+  );
+  if (particleSentence) {
+    violations.push({
+      rule: "particle-repetition",
+      severity: "warning",
+      description: `조사가 과도하게 반복되는 문장이 있습니다: "${particleSentence}"`,
+      suggestion: "조사 중첩을 줄이고 문장 구조를 다시 정리하세요.",
+    });
+  }
+
+  for (const pattern of KOREAN_AI_PATTERNS) {
+    const match = content.match(pattern);
+    if (match) {
+      violations.push({
+        rule: "ai-korean-patterns",
+        severity: "warning",
+        description: `상투적인 한국어 AI 패턴이 감지되었습니다: "${match[0]}"`,
+        suggestion: "상황에 맞는 구체적인 행동과 감각 묘사로 바꾸세요.",
+      });
+      break;
+    }
+  }
+
+  const expositorySentences = content.match(/[^.!?\n]+[.!?]/g) ?? [];
+  let consecutiveExpository = 0;
+  let maxConsecutiveExpository = 0;
+  for (const sentence of expositorySentences) {
+    if (/(?:이다|였다|하였다|되었다|있었다)[.!?]\s*$/.test(sentence.trim())) {
+      consecutiveExpository += 1;
+      maxConsecutiveExpository = Math.max(maxConsecutiveExpository, consecutiveExpository);
+    } else {
+      consecutiveExpository = 0;
+    }
+  }
+  if (maxConsecutiveExpository >= 3) {
+    violations.push({
+      rule: "expository-excess",
+      severity: "warning",
+      description: `설명체 종결이 ${maxConsecutiveExpository}문장 연속 반복됩니다.`,
+      suggestion: "설명 문장을 줄이고 행동, 감각, 대사 중심으로 장면을 다시 구성하세요.",
+    });
+  }
+
+  for (const pattern of KOREAN_EMOTION_TELLING_PATTERNS) {
+    const match = content.match(pattern);
+    if (match) {
+      violations.push({
+        rule: "emotion-telling",
+        severity: "warning",
+        description: `감정을 직접 설명하는 문장이 감지되었습니다: "${match[0]}"`,
+        suggestion: "감정을 이름으로 말하지 말고 몸 반응과 행동으로 드러내세요.",
+      });
+      break;
+    }
+  }
+
+  const fatigueWords = bookRules?.fatigueWordsOverride && bookRules.fatigueWordsOverride.length > 0
+    ? bookRules.fatigueWordsOverride
+    : genreProfile.fatigueWords;
+  for (const word of fatigueWords) {
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const matches = content.match(new RegExp(escaped, "g"));
+    const count = matches?.length ?? 0;
+    if (count > 1) {
+      violations.push({
+        rule: "high-fatigue-word",
+        severity: "warning",
+        description: `고피로 표현 "${word}"이 ${count}회 반복됩니다.`,
+        suggestion: "같은 표현을 반복하지 말고 다른 동사와 이미지로 바꾸세요.",
+      });
+    }
+  }
+
+  if (bookRules?.prohibitions) {
+    for (const prohibition of bookRules.prohibitions) {
+      if (prohibition.length >= 2 && prohibition.length <= 30 && content.includes(prohibition)) {
+        violations.push({
+          rule: "book-prohibition",
+          severity: "error",
+          description: `금지된 책별 표현이 감지되었습니다: "${prohibition}"`,
+          suggestion: "해당 표현을 삭제하거나 장면을 다시 쓰세요.",
+        });
+      }
+    }
+  }
+
+  violations.push(...detectParagraphShapeWarnings(content, "ko"));
+  return violations;
 }
 
 /** English-specific post-write validation rules. */
@@ -470,7 +631,7 @@ function validatePostWriteEnglish(
 function appendParagraphShapeWarnings(
   violations: PostWriteViolation[],
   content: string,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
 ): void {
   const shape = analyzeParagraphShape(content, language);
   if (shape.paragraphs.length < 4) return;
@@ -484,6 +645,13 @@ function appendParagraphShapeWarnings(
             description: `${shape.shortParagraphs.length} of ${shape.paragraphs.length} paragraphs are shorter than ${shape.shortThreshold} characters.`,
             suggestion: "Merge adjacent action, observation, and reaction beats so the chapter does not collapse into one-line paragraphs.",
           }
+        : language === "ko"
+          ? {
+              rule: "문단 과분절",
+              severity: "warning",
+              description: `${shape.paragraphs.length}개 문단 중 ${shape.shortParagraphs.length}개가 ${shape.shortThreshold}자보다 짧습니다.`,
+              suggestion: "인접한 행동, 관찰, 반응을 적절히 합쳐 한 줄 문단 남발을 줄이세요.",
+            }
         : {
             rule: "段落过碎",
             severity: "warning",
@@ -502,6 +670,13 @@ function appendParagraphShapeWarnings(
             description: `${shape.maxConsecutiveShort} short paragraphs appear back to back.`,
             suggestion: "Break the one-beat-per-paragraph rhythm by folding connected beats into fuller paragraphs.",
           }
+        : language === "ko"
+          ? {
+              rule: "연속 짧은 문단",
+              severity: "warning",
+              description: `${shape.shortThreshold}자 이하의 짧은 문단이 ${shape.maxConsecutiveShort}개 연속됩니다.`,
+              suggestion: "잘게 끊긴 행동 비트를 다시 묶어 최소 한 문단에 하나의 흐름을 담으세요.",
+            }
         : {
             rule: "连续短段",
             severity: "warning",
@@ -514,7 +689,7 @@ function appendParagraphShapeWarnings(
 
 export function detectParagraphShapeWarnings(
   content: string,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): ReadonlyArray<PostWriteViolation> {
   const violations: PostWriteViolation[] = [];
   appendParagraphShapeWarnings(violations, content, language);
@@ -526,7 +701,7 @@ function isDialogueParagraph(paragraph: string): boolean {
   return /^[""「『'《]/.test(trimmed) || /^[""]/.test(trimmed) || /^——/.test(trimmed);
 }
 
-function analyzeParagraphShape(content: string, language: "zh" | "en"): ParagraphShape {
+function analyzeParagraphShape(content: string, language: "zh" | "en" | "ko"): ParagraphShape {
   const paragraphs = extractParagraphs(content);
   // Exclude dialogue lines from short paragraph counting — dialogue is naturally short
   const narrativeParagraphs = paragraphs.filter((p) => !isDialogueParagraph(p));
@@ -641,7 +816,7 @@ export function detectDuplicateTitle(
 export function resolveDuplicateTitle(
   newTitle: string,
   existingTitles: ReadonlyArray<string>,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
   options?: {
     readonly content?: string;
   },
@@ -665,6 +840,8 @@ export function resolveDuplicateTitle(
     while (counter < 100) {
       const candidate = language === "en"
         ? `${trimmed} (${counter})`
+        : language === "ko"
+          ? `${trimmed} (${counter})`
         : `${trimmed}（${counter}）`;
       if (detectDuplicateTitle(candidate, existingTitles).length === 0) {
         return { title: candidate, issues: duplicateIssues };
@@ -695,7 +872,7 @@ export function resolveDuplicateTitle(
 function detectTitleCollapse(
   newTitle: string,
   existingTitles: ReadonlyArray<string>,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
 ): ReadonlyArray<PostWriteViolation> {
   const recentTitles = existingTitles
     .map((title) => title.trim())
@@ -730,6 +907,13 @@ function detectTitleCollapse(
           description: `Chapter title "${newTitle}" keeps leaning on the recent "${titlePressure.repeatedToken}" title shell.`,
           suggestion: "Rename the chapter around a new image, action, consequence, or character focus.",
         }
+      : language === "ko"
+        ? {
+            rule: "title-collapse",
+            severity: "warning",
+            description: `제목 "${newTitle}"이 최근 "${titlePressure.repeatedToken}" 껍데기를 그대로 반복합니다.`,
+            suggestion: "새로운 이미지, 행동, 결과, 인물 초점으로 제목을 다시 지으세요.",
+          }
       : {
           rule: "title-collapse",
           severity: "warning",
@@ -742,7 +926,7 @@ function detectTitleCollapse(
 function regenerateDuplicateTitle(
   baseTitle: string,
   existingTitles: ReadonlyArray<string>,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
   content?: string,
 ): string | undefined {
   if (!content || !content.trim()) {
@@ -751,7 +935,9 @@ function regenerateDuplicateTitle(
 
   const qualifier = language === "en"
     ? extractEnglishTitleQualifier(baseTitle, existingTitles, content)
-    : extractChineseTitleQualifier(baseTitle, existingTitles, content);
+    : language === "ko"
+      ? extractKoreanTitleQualifier(baseTitle, existingTitles, content)
+      : extractChineseTitleQualifier(baseTitle, existingTitles, content);
   if (!qualifier) {
     return undefined;
   }
@@ -764,7 +950,7 @@ function regenerateDuplicateTitle(
 function regenerateCollapsedTitle(
   baseTitle: string,
   existingTitles: ReadonlyArray<string>,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
   content?: string,
 ): string | undefined {
   if (!content || !content.trim()) {
@@ -773,7 +959,9 @@ function regenerateCollapsedTitle(
 
   const fresh = language === "en"
     ? extractEnglishTitleQualifier(baseTitle, existingTitles, content)
-    : extractChineseTitleQualifier(baseTitle, existingTitles, content);
+    : language === "ko"
+      ? extractKoreanTitleQualifier(baseTitle, existingTitles, content)
+      : extractChineseTitleQualifier(baseTitle, existingTitles, content);
   if (!fresh) {
     return undefined;
   }
@@ -824,6 +1012,24 @@ function extractChineseTitleQualifier(
   }
 
   return undefined;
+}
+
+function extractKoreanTitleQualifier(
+  baseTitle: string,
+  existingTitles: ReadonlyArray<string>,
+  content: string,
+): string | undefined {
+  const blocked = new Set(
+    [baseTitle, ...existingTitles]
+      .join(" ")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((token) => token.length > 1),
+  );
+  const tokens = (content.match(/[가-힣]{2,}/g) ?? [])
+    .map((token) => token.toLowerCase())
+    .filter((token) => !blocked.has(token));
+  return tokens[0];
 }
 
 function extractEnglishTitleTerms(text: string): string[] {

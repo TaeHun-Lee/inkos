@@ -4,6 +4,13 @@ import type { BookRules } from "../models/book-rules.js";
 import type { LengthSpec } from "../models/length-governance.js";
 import { buildFanficCanonSection, buildCharacterVoiceProfiles, buildFanficModeInstructions } from "./fanfic-prompt-sections.js";
 import { buildEnglishCoreRules, buildEnglishAntiAIRules, buildEnglishCharacterMethod, buildEnglishPreWriteChecklist, buildEnglishGenreIntro } from "./en-prompt-sections.js";
+import {
+  buildKoreanGenreIntro,
+  buildKoreanCoreRules,
+  buildKoreanAntiAIRules,
+  buildKoreanCharacterMethod,
+  buildKoreanPreWriteChecklist,
+} from "./ko-prompt-sections.js";
 import { buildLengthSpec } from "../utils/length-metrics.js";
 
 export interface FanficContext {
@@ -27,19 +34,22 @@ export function buildWriterSystemPrompt(
   chapterNumber?: number,
   mode: "full" | "creative" = "full",
   fanficContext?: FanficContext,
-  languageOverride?: "zh" | "en",
+  languageOverride?: "zh" | "en" | "ko",
   inputProfile: "legacy" | "governed" = "legacy",
   lengthSpec?: LengthSpec,
 ): string {
-  const isEnglish = (languageOverride ?? genreProfile.language) === "en";
+  const resolvedLanguage = languageOverride ?? genreProfile.language;
   const governed = inputProfile === "governed";
-  const resolvedLengthSpec = lengthSpec ?? buildLengthSpec(book.chapterWordCount, isEnglish ? "en" : "zh");
+  const resolvedLengthSpec = lengthSpec ?? buildLengthSpec(
+    book.chapterWordCount,
+    resolvedLanguage === "en" ? "en" : resolvedLanguage === "ko" ? "ko" : "zh",
+  );
 
   const outputSection = mode === "creative"
-    ? buildCreativeOutputFormat(book, genreProfile, resolvedLengthSpec)
-    : buildOutputFormat(book, genreProfile, resolvedLengthSpec);
+    ? buildCreativeOutputFormat(book, genreProfile, resolvedLengthSpec, resolvedLanguage)
+    : buildOutputFormat(book, genreProfile, resolvedLengthSpec, resolvedLanguage);
 
-  const sections = isEnglish
+  const sections = resolvedLanguage === "en"
     ? [
         buildEnglishGenreIntro(book, genreProfile),
         buildEnglishCoreRules(book),
@@ -58,6 +68,25 @@ export function buildWriterSystemPrompt(
         !governed ? buildEnglishPreWriteChecklist(book, genreProfile) : "",
         outputSection,
       ]
+    : resolvedLanguage === "ko"
+      ? [
+          buildKoreanGenreIntro(book, genreProfile),
+          buildKoreanCoreRules(),
+          buildGovernedInputContract("ko", governed),
+          buildLengthGuidance(resolvedLengthSpec, "ko"),
+          !governed ? buildKoreanAntiAIRules() : "",
+          !governed ? buildKoreanCharacterMethod() : "",
+          buildGenreRules(genreProfile, genreBody),
+          buildProtagonistRules(bookRules),
+          buildBookRulesBody(bookRulesBody),
+          buildStyleGuide(styleGuide),
+          buildStyleFingerprint(styleFingerprint),
+          fanficContext ? buildFanficCanonSection(fanficContext.fanficCanon, fanficContext.fanficMode) : "",
+          fanficContext ? buildCharacterVoiceProfiles(fanficContext.fanficCanon) : "",
+          fanficContext ? buildFanficModeInstructions(fanficContext.fanficMode, fanficContext.allowedDeviations) : "",
+          !governed ? buildKoreanPreWriteChecklist() : "",
+          outputSection,
+        ]
     : [
         buildGenreIntro(book, genreProfile),
         buildCoreRules(resolvedLengthSpec),
@@ -94,7 +123,7 @@ function buildGenreIntro(book: BookConfig, gp: GenreProfile): string {
   return `你是一位专业的${gp.name}网络小说作家。你为${book.platform}平台写作。`;
 }
 
-function buildGovernedInputContract(language: "zh" | "en", governed: boolean): string {
+function buildGovernedInputContract(language: "zh" | "en" | "ko", governed: boolean): string {
   if (!governed) return "";
 
   if (language === "en") {
@@ -111,6 +140,19 @@ function buildGovernedInputContract(language: "zh" | "en", governed: boolean): s
 - In multi-character scenes, include at least one resistance-bearing exchange instead of reducing the beat to summary or explanation.`;
   }
 
+  if (language === "ko") {
+    return `## 입력 계약
+
+- 본문은 제공된 chapter intent 와 composed context package 를 기준으로 작성합니다.
+- 아웃라인은 기본 계획이지만, 현재 태스크 의도가 더 구체적이면 그 지시를 우선합니다.
+- runtime rule stack 에 명시된 L4 -> L3 active override 가 있으면 현재 화 지시를 먼저 반영합니다.
+- 세계관, 연속성 사실, 명시적 금지 사항 같은 하드 가드레일은 반드시 지킵니다.
+- Hook Debt Brief 가 있으면 복선이 심어졌던 원문 약속을 이어서 구체적으로 회수하거나 진전시킵니다.
+- 명시적 hook agenda 에 회수 가능 대상이 있으면 독자의 원래 질문에 답하는 장면을 넣습니다.
+- stale debt 가 누적된 상태에서는 동종 신규 훅을 가볍게 늘리지 않습니다.
+- 다인 장면에서는 최소 한 번 이상 직접적인 저항과 맞부딪힘이 있는 대화를 넣습니다.`;
+  }
+
   return `## 输入治理契约
 
 - 本章具体写什么，以提供给你的 chapter intent 和 composed context package 为准。
@@ -124,13 +166,22 @@ function buildGovernedInputContract(language: "zh" | "en", governed: boolean): s
 - 多角色场景里，至少给出一轮带阻力的直接交锋，不要把人物关系写成纯解释或纯总结。`;
 }
 
-function buildLengthGuidance(lengthSpec: LengthSpec, language: "zh" | "en"): string {
+function buildLengthGuidance(lengthSpec: LengthSpec, language: "zh" | "en" | "ko"): string {
   if (language === "en") {
     return `## Length Guidance
 
 - Target length: ${lengthSpec.target} words
 - Acceptable range: ${lengthSpec.softMin}-${lengthSpec.softMax} words
 - Hard range: ${lengthSpec.hardMin}-${lengthSpec.hardMax} words`;
+  }
+
+  if (language === "ko") {
+    return `## 분량 안내
+
+- 목표 분량: ${lengthSpec.target}자
+- 권장 구간: ${lengthSpec.softMin}-${lengthSpec.softMax}자
+- 하드 구간: ${lengthSpec.hardMin}-${lengthSpec.hardMax}자
+- 카운팅 방식: 공백 제외 글자 수`;
   }
 
   return `## 字数治理
@@ -519,7 +570,43 @@ function buildPreWriteChecklist(book: BookConfig, gp: GenreProfile): string {
 // Creative-only output format (no settlement blocks)
 // ---------------------------------------------------------------------------
 
-function buildCreativeOutputFormat(book: BookConfig, gp: GenreProfile, lengthSpec: LengthSpec): string {
+function buildCreativeOutputFormat(
+  book: BookConfig,
+  gp: GenreProfile,
+  lengthSpec: LengthSpec,
+  language: "zh" | "en" | "ko",
+): string {
+  if (language === "ko") {
+    const resourceRow = gp.numericalSystem
+      ? "| 현재 자원 총량 | X | 장부와 일치 |\n| 이번 화 예상 증감 | +X(출처) | 변동 없으면 +0 |"
+      : "";
+
+    const preWriteTable = `=== PRE_WRITE_CHECK ===
+(반드시 Markdown 표로 출력)
+| 점검 항목 | 이번 화 기록 | 비고 |
+| --- | --- | --- |
+| 아웃라인 고정점 | 현재 권/단계 + 이번 화가 밀어야 할 노드 | 후속 노드 선소모 금지 |
+| 컨텍스트 범위 | 제X화~제Y화 / 상태 카드 / 설정 파일 | |
+| 현재 앵커 | 장소 / 상대 / 보상 목표 | 반드시 구체적으로 |
+${resourceRow}| 회수 대상 복선 | 실제 hook_id 입력 (없으면 none) | 복선 현황과 일치 |
+| 본화 갈등 | 한 문장 요약 | |
+| 화 유형 | ${gp.chapterTypes.join("/")} | |
+| 리스크 스캔 | OOC/정보 월권/설정 충돌${gp.powerScaling ? "/능력 붕괴" : ""}/리듬/어휘 피로 | |`;
+
+    return `## 출력 형식 (엄수)
+
+${preWriteTable}
+
+=== CHAPTER_TITLE ===
+(제목만 출력. "제X화"는 포함하지 않음. 기존 제목과 중복되거나 유사한 제목 금지)
+
+=== CHAPTER_CONTENT ===
+(본문. 목표 ${lengthSpec.target}자, 권장 ${lengthSpec.softMin}-${lengthSpec.softMax}자)
+
+[중요] 이번 호출에서는 PRE_WRITE_CHECK, CHAPTER_TITLE, CHAPTER_CONTENT 세 블록만 출력하세요.
+상태 카드, 복선, 요약 등 추적 파일은 후속 정산 단계에서 처리합니다.`;
+  }
+
   const resourceRow = gp.numericalSystem
     ? "| 当前资源总量 | X | 与账本一致 |\n| 本章预计增量 | +X（来源） | 无增量写+0 |"
     : "";
@@ -554,7 +641,71 @@ ${preWriteTable}
 // Output format
 // ---------------------------------------------------------------------------
 
-function buildOutputFormat(book: BookConfig, gp: GenreProfile, lengthSpec: LengthSpec): string {
+function buildOutputFormat(
+  book: BookConfig,
+  gp: GenreProfile,
+  lengthSpec: LengthSpec,
+  language: "zh" | "en" | "ko",
+): string {
+  if (language === "ko") {
+    const resourceRow = gp.numericalSystem
+      ? "| 현재 자원 총량 | X | 장부와 일치 |\n| 이번 화 예상 증감 | +X(출처) | 변동 없으면 +0 |"
+      : "";
+
+    const preWriteTable = `=== PRE_WRITE_CHECK ===
+(반드시 Markdown 표로 출력)
+| 점검 항목 | 이번 화 기록 | 비고 |
+| --- | --- | --- |
+| 아웃라인 고정점 | 현재 권/단계 + 이번 화가 밀어야 할 노드 | 후속 노드 선소모 금지 |
+| 컨텍스트 범위 | 제X화~제Y화 / 상태 카드 / 설정 파일 | |
+| 현재 앵커 | 장소 / 상대 / 보상 목표 | 반드시 구체적으로 |
+${resourceRow}| 회수 대상 복선 | 실제 hook_id 입력 (없으면 none) | 복선 현황과 일치 |
+| 본화 갈등 | 한 문장 요약 | |
+| 화 유형 | ${gp.chapterTypes.join("/")} | |
+| 리스크 스캔 | OOC/정보 월권/설정 충돌${gp.powerScaling ? "/능력 붕괴" : ""}/리듬/어휘 피로 | |`;
+
+    const postSettlement = gp.numericalSystem
+      ? `=== POST_SETTLEMENT ===
+(수치 변동이 있으면 Markdown 표로 출력)
+| 정산 항목 | 이번 화 기록 | 비고 |
+| --- | --- | --- |
+| 자원 장부 | 기초 X / 증감 +Y / 기말 Z | 변동 없으면 +0 |
+| 중요 자원 | 자원명 -> 기여 +Y(근거) | 없으면 "없음" |
+| 복선 변동 | 신규/회수/연기 Hook | 복선 현황과 동기화 |`
+      : `=== POST_SETTLEMENT ===
+(복선 변동이 있으면 반드시 출력)
+| 정산 항목 | 이번 화 기록 | 비고 |
+| --- | --- | --- |
+| 복선 변동 | 신규/회수/연기 Hook | 복선 현황과 동기화 |`;
+
+    const updatedLedger = gp.numericalSystem
+      ? `\n=== UPDATED_LEDGER ===\n(업데이트된 전체 자원 장부, Markdown 표)`
+      : "";
+
+    return `## 출력 형식 (엄수)
+
+${preWriteTable}
+
+=== CHAPTER_TITLE ===
+(제목만 출력. "제X화"는 포함하지 않음. 기존 제목과 중복되거나 유사한 제목 금지)
+
+=== CHAPTER_CONTENT ===
+(본문. 목표 ${lengthSpec.target}자, 권장 ${lengthSpec.softMin}-${lengthSpec.softMax}자)
+
+${postSettlement}
+
+=== UPDATED_STATE ===
+(업데이트된 전체 상태 카드, Markdown 표)
+${updatedLedger}
+=== UPDATED_HOOKS ===
+(업데이트된 전체 복선 현황, Markdown 표)
+
+=== CHAPTER_SUMMARY ===
+(이번 화 요약 1행, Markdown 표)
+
+[중요] 모든 truth file 블록은 이번 화가 끝난 시점 기준으로 업데이트하세요.`;
+  }
+
   const resourceRow = gp.numericalSystem
     ? "| 当前资源总量 | X | 与账本一致 |\n| 本章预计增量 | +X（来源） | 无增量写+0 |"
     : "";

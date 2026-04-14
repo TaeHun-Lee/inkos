@@ -21,7 +21,7 @@ function callParseOutput(
   chapterNumber: number,
   content: string,
   genreProfile: GenreProfile = defaultGenreProfile,
-  countingMode: "zh_chars" | "en_words" = "zh_chars",
+  countingMode: "zh_chars" | "en_words" | "ko_chars" = "zh_chars",
 ): ParsedWriterOutput {
   return parseWriterOutput(chapterNumber, content, genreProfile, countingMode);
 }
@@ -152,6 +152,19 @@ describe("WriterAgent parseOutput", () => {
     expect(result.updatedState).toBe("(state card not updated)");
     expect(result.updatedLedger).toBe("(ledger not updated)");
     expect(result.updatedHooks).toBe("(hooks pool not updated)");
+  });
+
+  it("returns Korean fallback strings in Korean counting mode", () => {
+    const output = [
+      "=== CHAPTER_CONTENT ===",
+      "본문.",
+    ].join("\n");
+
+    const result = callParseOutput(7, output, defaultGenreProfile, "ko_chars");
+    expect(result.title).toBe("제7화");
+    expect(result.updatedState).toBe("(상태 카드 미갱신)");
+    expect(result.updatedLedger).toBe("(장부 미갱신)");
+    expect(result.updatedHooks).toBe("(복선 현황 미갱신)");
   });
 
   it("returns empty string for missing PRE_WRITE_CHECK", () => {

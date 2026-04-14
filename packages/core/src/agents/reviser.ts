@@ -115,13 +115,16 @@ export class ReviserAgent extends BaseAgent {
       ? `\n8. 保持章节字数在目标区间内；只有在修复关键问题确实需要时才允许轻微偏离`
       : "";
 
-    const isEnglish = (bookLanguage ?? gp.language) === "en";
-    const resolvedLanguage = isEnglish ? "en" : "zh";
-    const langPrefix = isEnglish
+    const resolvedLanguage = bookLanguage ?? gp.language;
+    const langPrefix = resolvedLanguage === "en"
       ? mode === "spot-fix"
         ? `【LANGUAGE OVERRIDE】ALL output (FIXED_ISSUES, PATCHES, UPDATED_STATE, UPDATED_HOOKS) MUST be in English. Every TARGET_TEXT and REPLACEMENT_TEXT must be written entirely in English.\n\n`
         : `【LANGUAGE OVERRIDE】ALL output (FIXED_ISSUES, REVISED_CONTENT, UPDATED_STATE, UPDATED_HOOKS) MUST be in English. The revised chapter content must be written entirely in English.\n\n`
-      : "";
+      : resolvedLanguage === "ko"
+        ? mode === "spot-fix"
+          ? "【언어 지시】모든 출력(FIXED_ISSUES, PATCHES, UPDATED_STATE, UPDATED_HOOKS)은 한국어로 작성하세요. TARGET_TEXT 와 REPLACEMENT_TEXT 도 한국어로 작성해야 합니다.\n\n"
+          : "【언어 지시】모든 출력(FIXED_ISSUES, REVISED_CONTENT, UPDATED_STATE, UPDATED_HOOKS)은 한국어로 작성하세요. 수정된 본문도 한국어여야 합니다.\n\n"
+        : "";
     const governedMode = Boolean(options?.chapterIntent && options?.contextPackage && options?.ruleStack);
     const hooksWorkingSet = governedMode && options?.contextPackage
       ? buildGovernedHookWorkingSet({

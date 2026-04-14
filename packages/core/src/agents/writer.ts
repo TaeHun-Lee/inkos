@@ -103,15 +103,17 @@ export class WriterAgent extends BaseAgent {
     return "writer";
   }
 
-  private localize(language: "zh" | "en", messages: { zh: string; en: string }): string {
-    return language === "en" ? messages.en : messages.zh;
+  private localize(language: "zh" | "en" | "ko", messages: { zh: string; en: string; ko?: string }): string {
+    if (language === "en") return messages.en;
+    if (language === "ko") return messages.ko ?? messages.zh;
+    return messages.zh;
   }
 
-  private logInfo(language: "zh" | "en", messages: { zh: string; en: string }): void {
+  private logInfo(language: "zh" | "en" | "ko", messages: { zh: string; en: string }): void {
     this.ctx.logger?.info(this.localize(language, messages));
   }
 
-  private logWarn(language: "zh" | "en", messages: { zh: string; en: string }): void {
+  private logWarn(language: "zh" | "en" | "ko", messages: { zh: string; en: string }): void {
     this.ctx.logger?.warn(this.localize(language, messages));
   }
 
@@ -583,6 +585,7 @@ export class WriterAgent extends BaseAgent {
       selectedEvidenceBlock: params.selectedEvidenceBlock,
       governedControlBlock,
       validationFeedback: params.validationFeedback,
+      language: resolvedLang,
     });
 
     // Settler outputs all truth files — scale with content size
@@ -642,7 +645,7 @@ export class WriterAgent extends BaseAgent {
     bookDir: string,
     output: WriteChapterOutput,
     numericalSystem: boolean = true,
-    language: "zh" | "en" = "zh",
+    language: "zh" | "en" | "ko" = "zh",
   ): Promise<void> {
     const chaptersDir = join(bookDir, "chapters");
     const storyDir = join(bookDir, "story");
@@ -653,7 +656,9 @@ export class WriterAgent extends BaseAgent {
 
     const heading = language === "en"
       ? `# Chapter ${output.chapterNumber}: ${output.title}`
-      : `# 第${output.chapterNumber}章 ${output.title}`;
+      : language === "ko"
+        ? `# 제${output.chapterNumber}화: ${output.title}`
+        : `# 第${output.chapterNumber}章 ${output.title}`;
     const chapterContent = [
       heading,
       "",
@@ -707,46 +712,92 @@ export class WriterAgent extends BaseAgent {
     readonly dialogueFingerprints?: string;
     readonly relevantSummaries?: string;
     readonly parentCanon?: string;
-    readonly language?: "zh" | "en";
+    readonly language?: "zh" | "en" | "ko";
   }): string {
+    const language = params.language ?? "zh";
+    const isMissing = (value: string): boolean => [
+      "(文件尚未创建)",
+      "(file not created yet)",
+      "(파일이 아직 생성되지 않음)",
+    ].includes(value);
     const contextBlock = params.externalContext
-      ? `\n## 外部指令\n以下是来自外部系统的创作指令，请在本章中融入：\n\n${params.externalContext}\n`
+      ? language === "en"
+        ? `\n## External Instructions\nUse the following external creative instructions in this chapter:\n\n${params.externalContext}\n`
+        : language === "ko"
+          ? `\n## 외부 지시\n외부 시스템에서 전달된 창작 지시를 이번 화에 반영하세요.\n\n${params.externalContext}\n`
+          : `\n## 外部指令\n以下是来自外部系统的创作指令，请在本章中融入：\n\n${params.externalContext}\n`
       : "";
 
     const ledgerBlock = params.ledger
-      ? `\n## 资源账本\n${params.ledger}\n`
+      ? language === "en"
+        ? `\n## Resource Ledger\n${params.ledger}\n`
+        : language === "ko"
+          ? `\n## 자원 장부\n${params.ledger}\n`
+          : `\n## 资源账本\n${params.ledger}\n`
       : "";
 
-    const summariesBlock = params.chapterSummaries !== "(文件尚未创建)"
-      ? `\n## 章节摘要（全部历史章节压缩上下文）\n${params.chapterSummaries}\n`
+    const summariesBlock = !isMissing(params.chapterSummaries)
+      ? language === "en"
+        ? `\n## Chapter Summaries (compressed history context)\n${params.chapterSummaries}\n`
+        : language === "ko"
+          ? `\n## 화별 요약 (압축된 누적 컨텍스트)\n${params.chapterSummaries}\n`
+          : `\n## 章节摘要（全部历史章节压缩上下文）\n${params.chapterSummaries}\n`
       : "";
 
-    const subplotBlock = params.subplotBoard !== "(文件尚未创建)"
-      ? `\n## 支线进度板\n${params.subplotBoard}\n`
+    const subplotBlock = !isMissing(params.subplotBoard)
+      ? language === "en"
+        ? `\n## Subplot Board\n${params.subplotBoard}\n`
+        : language === "ko"
+          ? `\n## 서브플롯 보드\n${params.subplotBoard}\n`
+          : `\n## 支线进度板\n${params.subplotBoard}\n`
       : "";
 
-    const emotionalBlock = params.emotionalArcs !== "(文件尚未创建)"
-      ? `\n## 情感弧线\n${params.emotionalArcs}\n`
+    const emotionalBlock = !isMissing(params.emotionalArcs)
+      ? language === "en"
+        ? `\n## Emotional Arcs\n${params.emotionalArcs}\n`
+        : language === "ko"
+          ? `\n## 감정선\n${params.emotionalArcs}\n`
+          : `\n## 情感弧线\n${params.emotionalArcs}\n`
       : "";
 
-    const matrixBlock = params.characterMatrix !== "(文件尚未创建)"
-      ? `\n## 角色交互矩阵\n${params.characterMatrix}\n`
+    const matrixBlock = !isMissing(params.characterMatrix)
+      ? language === "en"
+        ? `\n## Character Matrix\n${params.characterMatrix}\n`
+        : language === "ko"
+          ? `\n## 캐릭터 매트릭스\n${params.characterMatrix}\n`
+          : `\n## 角色交互矩阵\n${params.characterMatrix}\n`
       : "";
 
     const fingerprintBlock = params.dialogueFingerprints
-      ? `\n## 角色对话指纹\n${params.dialogueFingerprints}\n`
+      ? language === "en"
+        ? `\n## Dialogue Fingerprints\n${params.dialogueFingerprints}\n`
+        : language === "ko"
+          ? `\n## 대화 말투 지문\n${params.dialogueFingerprints}\n`
+          : `\n## 角色对话指纹\n${params.dialogueFingerprints}\n`
       : "";
 
     const relevantBlock = params.relevantSummaries
-      ? `\n## 相关历史章节摘要\n${params.relevantSummaries}\n`
+      ? language === "en"
+        ? `\n## Relevant Past Summaries\n${params.relevantSummaries}\n`
+        : language === "ko"
+          ? `\n## 관련 과거 요약\n${params.relevantSummaries}\n`
+          : `\n## 相关历史章节摘要\n${params.relevantSummaries}\n`
       : "";
 
     const canonBlock = params.parentCanon
-      ? `\n## 正传正典参照（番外写作专用）
+      ? language === "en"
+        ? `\n## Mainline Canon Reference (for spinoff writing)
+This book is a spinoff. Do not violate the canon constraints below, and do not let characters reference information beyond their knowledge boundary.
+${params.parentCanon}\n`
+        : language === "ko"
+          ? `\n## 본편 정전 참조 (외전 집필 전용)
+이 작품은 외전입니다. 아래 정전 제약을 어기지 말고, 인물이 자신의 정보 경계를 넘는 사실을 말하게 하지 마세요.
+${params.parentCanon}\n`
+          : `\n## 正传正典参照（番外写作专用）
 本书是番外作品。以下正典约束不可违反，角色不得引用超出其信息边界的信息。
 ${params.parentCanon}\n`
       : "";
-    const lengthRequirementBlock = this.buildLengthRequirementBlock(params.lengthSpec, params.language ?? "zh");
+    const lengthRequirementBlock = this.buildLengthRequirementBlock(params.lengthSpec, language);
 
     if (params.language === "en") {
       return `Write chapter ${params.chapterNumber}.
@@ -775,6 +826,35 @@ ${params.volumeOutline}
 ${lengthRequirementBlock}
 - Output PRE_WRITE_CHECK first, then the chapter
 - Output only PRE_WRITE_CHECK, CHAPTER_TITLE, and CHAPTER_CONTENT blocks`;
+    }
+
+    if (params.language === "ko") {
+      return `제${params.chapterNumber}화를 집필하세요.
+${contextBlock}
+## 현재 상태
+${params.currentState}
+${ledgerBlock}
+## 복선 현황
+${params.hooks}
+${summariesBlock}${subplotBlock}${emotionalBlock}${matrixBlock}${fingerprintBlock}${relevantBlock}${canonBlock}
+## 최근 화
+${params.recentChapters || "(첫 화이므로 이전 본문 없음)"}
+
+## 세계관 설정
+${params.storyBible}
+
+## 권별 아웃라인 (하드 제약)
+${params.volumeOutline}
+
+[아웃라인 규칙]
+- 이번 화는 아웃라인에서 현재 화에 배정된 사건을 소모해야 합니다.
+- 후속 화 사건을 앞당겨 소비하지 마세요.
+- 아크가 5화 분량으로 계획되어 있다면 1-2화에 압축하지 마세요.
+- PRE_WRITE_CHECK 에 이번 화가 대응하는 아웃라인 노드를 적으세요.
+
+${lengthRequirementBlock}
+- 먼저 PRE_WRITE_CHECK 를 출력한 뒤 본문을 출력하세요.
+- PRE_WRITE_CHECK, CHAPTER_TITLE, CHAPTER_CONTENT 세 블록만 출력하세요.`;
     }
 
     return `请续写第${params.chapterNumber}章。
@@ -812,7 +892,7 @@ ${lengthRequirementBlock}
     readonly ruleStack: RuleStack;
     readonly trace?: ChapterTrace;
     readonly lengthSpec: LengthSpec;
-    readonly language?: "zh" | "en";
+    readonly language?: "zh" | "en" | "ko";
     readonly varianceBrief?: string;
     readonly selectedEvidenceBlock?: string;
   }): string {
@@ -877,6 +957,34 @@ ${varianceBlock}
 ${lengthRequirementBlock}
 - Output PRE_WRITE_CHECK first, then the chapter
 - Output only PRE_WRITE_CHECK, CHAPTER_TITLE, and CHAPTER_CONTENT blocks`;
+    }
+
+    if (params.language === "ko") {
+      return `제${params.chapterNumber}화를 집필하세요.
+
+## 본화 의도
+${params.chapterIntent}
+
+## 선택된 컨텍스트
+${contextSections || "(없음)"}
+${selectedEvidenceBlock}
+${hookAgendaBlock}
+
+## 규칙 스택
+- 하드 가드레일: ${params.ruleStack.sections.hard.join(", ") || "(없음)"}
+- 소프트 제약: ${params.ruleStack.sections.soft.join(", ") || "(없음)"}
+- 진단 규칙: ${diagnosticLines}
+
+## 활성 오버라이드
+${overrideLines}
+
+## 추적 메모
+${traceNotes}
+
+${varianceBlock}
+${lengthRequirementBlock}
+- 먼저 PRE_WRITE_CHECK 를 출력한 뒤 본문을 출력하세요.
+- PRE_WRITE_CHECK, CHAPTER_TITLE, CHAPTER_CONTENT 세 블록만 출력하세요.`;
     }
 
     return `请续写第${params.chapterNumber}章。
@@ -953,7 +1061,7 @@ ${lengthRequirementBlock}
     chapterIntent: string,
     contextPackage: ContextPackage,
     ruleStack: RuleStack,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     const selectedContext = contextPackage.selectedContext
       .map((entry) => `- ${entry.source}: ${entry.reason}${entry.excerpt ? ` | ${entry.excerpt}` : ""}`)
@@ -980,6 +1088,22 @@ ${selectedContext || "- none"}
 ${overrides}\n`;
     }
 
+    if (language === "ko") {
+      return `\n## 본화 제어 입력
+${chapterIntent}
+
+### 선택된 컨텍스트
+${selectedContext || "- 없음"}
+
+### 규칙 스택
+- 하드 가드레일: ${ruleStack.sections.hard.join(", ") || "(없음)"}
+- 소프트 제약: ${ruleStack.sections.soft.join(", ") || "(없음)"}
+- 진단 규칙: ${ruleStack.sections.diagnostic.join(", ") || "(없음)"}
+
+### 활성 오버라이드
+${overrides}\n`;
+    }
+
     return `\n## 本章控制输入
 ${chapterIntent}
 
@@ -995,11 +1119,19 @@ ${selectedContext || "- none"}
 ${overrides}\n`;
   }
 
-  private buildLengthRequirementBlock(lengthSpec: LengthSpec, language: "zh" | "en"): string {
+  private buildLengthRequirementBlock(lengthSpec: LengthSpec, language: "zh" | "en" | "ko"): string {
     if (language === "en") {
       return `Requirements:
 - Target length: ${lengthSpec.target} words
 - Acceptable range: ${lengthSpec.softMin}-${lengthSpec.softMax} words`;
+    }
+
+    if (language === "ko") {
+      return `분량 요구사항:
+- 목표 분량: ${lengthSpec.target}자
+- 권장 구간: ${lengthSpec.softMin}-${lengthSpec.softMax}자
+- 하드 구간: ${lengthSpec.hardMin}-${lengthSpec.hardMax}자
+- 기준: 공백 제외 글자 수`;
     }
 
     return `要求：
@@ -1047,7 +1179,7 @@ ${overrides}\n`;
   async saveNewTruthFiles(
     bookDir: string,
     output: WriteChapterOutput,
-    language: "zh" | "en" = "zh",
+    language: "zh" | "en" | "ko" = "zh",
   ): Promise<void> {
     const storyDir = join(bookDir, "story");
     const writes: Array<Promise<void>> = [];
@@ -1151,7 +1283,7 @@ ${overrides}\n`;
   private async buildRuntimeStateArtifactsIfPresent(
     bookDir: string,
     delta: RuntimeStateDelta | undefined,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
     authoritativeChapterNumber?: number,
     allowReapply?: boolean,
   ): Promise<RuntimeStateArtifacts | null> {
@@ -1170,7 +1302,7 @@ ${overrides}\n`;
   private async resolveRuntimeStateArtifactsForOutput(
     bookDir: string,
     output: WriteChapterOutput,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): Promise<RuntimeStateArtifacts | null> {
     if (!output.runtimeStateDelta) return null;
     const safeDelta = this.normalizeRuntimeStateDeltaChapter(
@@ -1203,7 +1335,7 @@ ${overrides}\n`;
   private async appendChapterSummary(
     storyDir: string,
     summary: string,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): Promise<void> {
     const summaryPath = join(storyDir, "chapter_summaries.md");
     let existing = "";
@@ -1213,7 +1345,9 @@ ${overrides}\n`;
       // File doesn't exist yet — start with header
       existing = language === "en"
         ? "# Chapter Summaries\n\n| Chapter | Title | Characters | Key Events | State Changes | Hook Activity | Mood | Chapter Type |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n"
-        : "# 章节摘要\n\n| 章节 | 标题 | 出场人物 | 关键事件 | 状态变化 | 伏笔动态 | 情绪基调 | 章节类型 |\n|------|------|----------|----------|----------|----------|----------|----------|\n";
+        : language === "ko"
+          ? "# 화별 요약\n\n| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n"
+          : "# 章节摘要\n\n| 章节 | 标题 | 出场人物 | 关键事件 | 状态变化 | 伏笔动态 | 情绪基调 | 章节类型 |\n|------|------|----------|----------|----------|----------|----------|----------|\n";
     }
 
     // Extract only the data row(s) from the summary (skip header lines)
@@ -1222,6 +1356,7 @@ ${overrides}\n`;
       .filter((line) =>
         line.startsWith("|")
         && !line.startsWith("| 章节")
+        && !line.startsWith("| 화")
         && !line.startsWith("| Chapter")
         && !line.startsWith("|--")
         && !line.startsWith("| ---"),

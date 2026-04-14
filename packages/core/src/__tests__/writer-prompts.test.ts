@@ -134,4 +134,33 @@ describe("buildWriterSystemPrompt", () => {
     expect(prompt).toContain("English Variance Brief");
     expect(prompt).toContain("resistance-bearing exchange");
   });
+
+  it("builds governed Korean prompts with Korean contract and length guidance", () => {
+    const prompt = buildWriterSystemPrompt(
+      {
+        ...BOOK,
+        language: "ko",
+      },
+      {
+        ...GENRE,
+        language: "ko",
+        name: "현대 판타지",
+      },
+      null,
+      "# Book Rules",
+      "# Genre Body",
+      "# Style Guide\n\n한국어 문체를 유지한다.",
+      undefined,
+      3,
+      "creative",
+      undefined,
+      "ko",
+      "governed",
+    );
+
+    expect(prompt).toContain("## 입력 계약");
+    expect(prompt).toContain("모든 출력은 자연스러운 한국어로 작성하세요.");
+    expect(prompt).toContain("## 분량 안내");
+    expect(prompt).toContain("공백 제외 글자 수");
+  });
 });

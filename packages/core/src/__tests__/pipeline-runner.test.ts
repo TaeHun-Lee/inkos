@@ -493,6 +493,37 @@ describe("PipelineRunner", () => {
     }
   });
 
+  it("builds Korean foundation review feedback", async () => {
+    const { root, runner } = await createRunnerFixture();
+
+    try {
+      const feedback = (runner as unknown as {
+        buildFoundationReviewFeedback: (review: {
+          readonly dimensions: ReadonlyArray<{
+            readonly name: string;
+            readonly score: number;
+            readonly feedback: string;
+          }>;
+          readonly overallFeedback: string;
+        }, language: "zh" | "en" | "ko") => string;
+      }).buildFoundationReviewFeedback({
+        dimensions: [{
+          name: "전개 속도",
+          score: 72,
+          feedback: "도입부에서 갈등 진입이 한 박자 늦습니다.",
+        }],
+        overallFeedback: "갈등 진입을 더 앞당기세요.",
+      }, "ko");
+
+      expect(feedback).toContain("## 총평");
+      expect(feedback).toContain("## 항목별 메모");
+      expect(feedback).toContain("전개 속도 (72점)");
+      expect(feedback).toContain("갈등 진입을 더 앞당기세요.");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("bootstraps missing control documents for legacy books before writing", async () => {
     const { root, runner, bookId } = await createRunnerFixture();
 
@@ -3532,6 +3563,27 @@ describe("PipelineRunner", () => {
     }
   });
 
+  it("builds Korean import replay seeds", async () => {
+    const { root, runner } = await createRunnerFixture();
+
+    try {
+      const stateSeed = (runner as unknown as {
+        buildImportReplayStateSeed: (language: "zh" | "en" | "ko") => string;
+      }).buildImportReplayStateSeed("ko");
+      const hooksSeed = (runner as unknown as {
+        buildImportReplayHooksSeed: (language: "zh" | "en" | "ko") => string;
+      }).buildImportReplayHooksSeed("ko");
+
+      expect(stateSeed).toContain("# 현재 상태");
+      expect(stateSeed).toContain("| 현재 화수 | 0 |");
+      expect(stateSeed).toContain("| 현재 위치 | (미설정) |");
+      expect(hooksSeed).toContain("# 복선 현황");
+      expect(hooksSeed).toContain("| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 비고 |");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   sqliteIt("rebuilds current facts from the revised chapter snapshot", async () => {
     const { root, runner, state, bookId } = await createRunnerFixture();
     const storyDir = join(state.bookDir(bookId), "story");
@@ -4519,7 +4571,7 @@ describe("PipelineRunner", () => {
           bookDir: string;
           chapterContent: string;
           chapterNumber: number;
-          language: "zh" | "en";
+          language: "zh" | "en" | "ko";
         }) => Promise<{
           auditResult: AuditResult;
           aiTellCount: number;
@@ -4576,7 +4628,7 @@ describe("PipelineRunner", () => {
           bookDir: string;
           chapterContent: string;
           chapterNumber: number;
-          language: "zh" | "en";
+          language: "zh" | "en" | "ko";
         }) => Promise<{
           auditResult: AuditResult;
           aiTellCount: number;

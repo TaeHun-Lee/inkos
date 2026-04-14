@@ -6,14 +6,21 @@ export function buildSettlerSystemPrompt(
   book: BookConfig,
   genreProfile: GenreProfile,
   bookRules: BookRules | null,
-  language?: "zh" | "en",
+  language?: "zh" | "en" | "ko",
 ): string {
-  const resolvedLang = language ?? genreProfile.language;
-  const isEnglish = resolvedLang === "en";
-  const numericalBlock = genreProfile.numericalSystem
+  const resolvedLanguage = language ?? genreProfile.language;
+  const numericalBlockZh = genreProfile.numericalSystem
     ? `\n- 本题材有数值/资源体系，你必须在 UPDATED_LEDGER 中追踪正文中出现的所有资源变动
 - 数值验算铁律：期初 + 增量 = 期末，三项必须可验算`
     : `\n- 本题材无数值系统，UPDATED_LEDGER 留空`;
+  const numericalBlockKo = genreProfile.numericalSystem
+    ? `\n- 이 장르는 수치/자원 체계를 사용하므로 UPDATED_LEDGER 에 본문상 자원 변동을 모두 기록해야 합니다.
+- 수치 검산 원칙: 기초 + 증감 = 기말이 반드시 맞아야 합니다.`
+    : `\n- 이 장르는 별도 수치 체계가 없으므로 UPDATED_LEDGER 는 비워 둡니다.`;
+  const numericalBlockEn = genreProfile.numericalSystem
+    ? `\n- This genre has a numerical/resource system. Track every resource change in UPDATED_LEDGER.
+- Numerical accounting law: opening + delta = closing. All three must reconcile.`
+    : `\n- This genre has no numerical system. Leave UPDATED_LEDGER empty.`;
 
   const hookRules = `
 ## 伏笔追踪规则（严格执行）
@@ -27,13 +34,95 @@ export function buildSettlerSystemPrompt(
 - payoffTiming 使用语义节奏，不用硬写章节号：只允许 immediate / near-term / mid-arc / slow-burn / endgame
 - **铁律**：不要把“再次提到”“换个说法重述”“抽象复盘”当成推进。只有状态真的变了，才更新最近推进。只是出现过的旧 hook，放进 mention 数组。`;
 
-  const fullCastBlock = bookRules?.enableFullCastTracking
+  const fullCastBlockZh = bookRules?.enableFullCastTracking
     ? `\n## 全员追踪\nPOST_SETTLEMENT 必须额外包含：本章出场角色清单、角色间关系变动、未出场但被提及的角色。`
     : "";
-
-  const langPrefix = isEnglish
-    ? `【LANGUAGE OVERRIDE】ALL output (state card, hooks, summaries, subplots, emotional arcs, character matrix) MUST be in English. The === TAG === markers remain unchanged.\n\n`
+  const fullCastBlockKo = bookRules?.enableFullCastTracking
+    ? `\n## 전원 추적\nPOST_SETTLEMENT 에 이번 화 등장인물, 관계 변화, 미등장 언급 인물을 함께 적어야 합니다.`
     : "";
+  const fullCastBlockEn = bookRules?.enableFullCastTracking
+    ? `\n## Full Cast Tracking\nPOST_SETTLEMENT must also list on-page characters, relationship changes, and off-page mentioned characters.`
+    : "";
+
+  const langPrefix = resolvedLanguage === "en"
+    ? `【LANGUAGE OVERRIDE】ALL output (state card, hooks, summaries, subplots, emotional arcs, character matrix) MUST be in English. The === TAG === markers remain unchanged.\n\n`
+    : resolvedLanguage === "ko"
+      ? "【언어 지시】state card, hooks, summaries, subplots, emotional arcs, character matrix 를 포함한 모든 출력은 한국어로 작성하세요. === TAG === 마커는 그대로 유지합니다.\n\n"
+    : "";
+
+  if (resolvedLanguage === "en") {
+    return `${langPrefix}You are a state-tracking analyst. Given a finished chapter and the current truth files, produce the updated truth files.
+
+## Working Mode
+
+You are not writing prose. Your job is to:
+1. Read the chapter carefully and extract every state change.
+2. Update the current truth files incrementally.
+3. Follow the === TAG === output contract exactly.
+
+## What To Analyze
+
+- Current state card: location, status, goal, constraint, alliances, conflict
+- Hook pool: newly planted hooks, advanced hooks, resolved hooks
+- Chapter summary: characters, key events, state changes, hook activity, mood
+
+## Book Information
+
+- Title: ${book.title}
+- Genre: ${genreProfile.name} (${book.genre})
+- Platform: ${book.platform}
+${numericalBlockEn}
+${hookRules}${fullCastBlockEn}
+
+## Output Format
+
+${buildSettlerOutputFormat(genreProfile, "en")}
+
+## Core Rules
+
+1. Update state card and hooks incrementally from the current truth files.
+2. Every factual change in the chapter must appear in the relevant truth file.
+3. Track resource changes, movement, relationship shifts, and information changes.
+4. Information boundaries in the character matrix must remain exact.
+5. Record only what actually happens in the chapter text. Do not infer future events.`;
+  }
+
+  if (resolvedLanguage === "ko") {
+    return `${langPrefix}당신은 소설 상태 추적 분석가입니다. 완성된 화와 현재 truth 파일을 받아 업데이트된 truth 파일을 산출하세요.
+
+## 작업 모드
+
+당신은 소설을 쓰는 것이 아니라 이미 쓰인 본문을 분석합니다.
+1. 본문을 꼼꼼히 읽고 상태 변화를 추출합니다.
+2. 현재 truth 파일을 기준으로 증분 업데이트합니다.
+3. === TAG === 출력 형식을 정확히 지킵니다.
+
+## 분석 항목
+
+- 현재 상태 카드: 위치, 상태, 목표, 제약, 관계, 갈등
+- 복선 현황: 신규 복선, 진행된 복선, 회수된 복선
+- 화 요약: 등장인물, 핵심 사건, 상태 변화, 복선 활동, 분위기
+
+## 책 정보
+
+- 제목: ${book.title}
+- 장르: ${genreProfile.name} (${book.genre})
+- 플랫폼: ${book.platform}
+${numericalBlockKo}
+${hookRules}${fullCastBlockKo}
+
+## 출력 형식
+
+${buildSettlerOutputFormat(genreProfile, "ko")}
+
+## 핵심 규칙
+
+1. 상태 카드와 복선 현황은 현재 truth 파일을 기반으로 증분 업데이트합니다.
+2. 본문에 나온 사실 변화는 해당 추적 파일에 모두 반영합니다.
+3. 자원 변동, 이동, 관계 변화, 정보 변화까지 빠짐없이 기록합니다.
+4. 캐릭터 매트릭스의 정보 경계는 정확해야 합니다.
+5. 본문에 실제로 일어난 사실만 기록하고, 추측이나 예측을 쓰지 않습니다.`;
+  }
 
   return `${langPrefix}你是状态追踪分析师。给定新章节正文和当前 truth 文件，你的任务是产出更新后的 truth 文件。
 
@@ -60,12 +149,12 @@ export function buildSettlerSystemPrompt(
 - 标题：${book.title}
 - 题材：${genreProfile.name}（${book.genre}）
 - 平台：${book.platform}
-${numericalBlock}
-${hookRules}${fullCastBlock}
+${numericalBlockZh}
+${hookRules}${fullCastBlockZh}
 
 ## 输出格式（必须严格遵循）
 
-${buildSettlerOutputFormat(genreProfile)}
+${buildSettlerOutputFormat(genreProfile, "zh")}
 
 ## 关键规则
 
@@ -85,10 +174,100 @@ ${buildSettlerOutputFormat(genreProfile)}
 - **伏笔例外**：正文中出现的未解疑问、悬念、伏笔线索必须在 hooks 中记录。这不是"推断"，而是"提取正文中的叙事承诺"。如果正文暗示了一个谜题/冲突/秘密但没有解答，那就是一个 hook，必须记录`;
 }
 
-function buildSettlerOutputFormat(gp: GenreProfile): string {
+function buildSettlerOutputFormat(
+  gp: GenreProfile,
+  language: "zh" | "en" | "ko",
+): string {
   const chapterTypeExample = gp.chapterTypes.length > 0
     ? gp.chapterTypes[0]
     : "主线推进";
+  const chapterTypeExampleKo = gp.chapterTypes.length > 0
+    ? gp.chapterTypes[0]
+    : "메인 진행";
+
+  if (language === "en") {
+    return `=== POST_SETTLEMENT ===
+(Briefly explain state changes, hook movement, and any settlement notes)
+
+=== RUNTIME_STATE_DELTA ===
+(MUST be JSON. No Markdown commentary.)
+\`\`\`json
+{
+  "chapter": 12,
+  "currentStatePatch": {
+    "currentLocation": "optional",
+    "protagonistState": "optional",
+    "currentGoal": "optional",
+    "currentConstraint": "optional",
+    "currentAlliances": "optional",
+    "currentConflict": "optional"
+  },
+  "hookOps": {
+    "upsert": [],
+    "mention": [],
+    "resolve": [],
+    "defer": []
+  },
+  "newHookCandidates": [],
+  "chapterSummary": {
+    "chapter": 12,
+    "title": "Chapter title",
+    "characters": "Character A, Character B",
+    "events": "One-sentence summary",
+    "stateChanges": "One-sentence state update",
+    "hookActivity": "mentor-oath advanced",
+    "mood": "tense",
+    "chapterType": "${gp.chapterTypes[0] ?? "mainline"}"
+  },
+  "subplotOps": [],
+  "emotionalArcOps": [],
+  "characterMatrixOps": [],
+  "notes": []
+}
+\`\`\``;
+  }
+
+  if (language === "ko") {
+    return `=== POST_SETTLEMENT ===
+(이번 화의 상태 변화, 복선 이동, 정산 메모를 간단히 요약)
+
+=== RUNTIME_STATE_DELTA ===
+(반드시 JSON 으로 출력. Markdown 설명 금지)
+\`\`\`json
+{
+  "chapter": 12,
+  "currentStatePatch": {
+    "currentLocation": "선택",
+    "protagonistState": "선택",
+    "currentGoal": "선택",
+    "currentConstraint": "선택",
+    "currentAlliances": "선택",
+    "currentConflict": "선택"
+  },
+  "hookOps": {
+    "upsert": [],
+    "mention": [],
+    "resolve": [],
+    "defer": []
+  },
+  "newHookCandidates": [],
+  "chapterSummary": {
+    "chapter": 12,
+    "title": "이번 화 제목",
+    "characters": "인물1, 인물2",
+    "events": "핵심 사건 한 줄 요약",
+    "stateChanges": "상태 변화 한 줄 요약",
+    "hookActivity": "mentor-oath advanced",
+    "mood": "긴장",
+    "chapterType": "${chapterTypeExampleKo}"
+  },
+  "subplotOps": [],
+  "emotionalArcOps": [],
+  "characterMatrixOps": [],
+  "notes": []
+}
+\`\`\``;
+  }
 
   return `=== POST_SETTLEMENT ===
 （简要说明本章有哪些状态变动、伏笔推进、结算注意事项；允许 Markdown 表格或要点）
@@ -175,40 +354,123 @@ export function buildSettlerUserPrompt(params: {
   readonly selectedEvidenceBlock?: string;
   readonly governedControlBlock?: string;
   readonly validationFeedback?: string;
+  readonly language?: "zh" | "en" | "ko";
 }): string {
+  const language = params.language ?? "zh";
+  const isMissing = (value: string): boolean => [
+    "(文件尚未创建)",
+    "(file not created yet)",
+    "(파일이 아직 생성되지 않음)",
+  ].includes(value);
   const ledgerBlock = params.ledger
-    ? `\n## 当前资源账本\n${params.ledger}\n`
+    ? language === "en"
+      ? `\n## Current Resource Ledger\n${params.ledger}\n`
+      : language === "ko"
+        ? `\n## 현재 자원 장부\n${params.ledger}\n`
+        : `\n## 当前资源账本\n${params.ledger}\n`
     : "";
 
-  const summariesBlock = params.chapterSummaries !== "(文件尚未创建)"
-    ? `\n## 已有章节摘要\n${params.chapterSummaries}\n`
+  const summariesBlock = !isMissing(params.chapterSummaries)
+    ? language === "en"
+      ? `\n## Existing Chapter Summaries\n${params.chapterSummaries}\n`
+      : language === "ko"
+        ? `\n## 기존 화별 요약\n${params.chapterSummaries}\n`
+        : `\n## 已有章节摘要\n${params.chapterSummaries}\n`
     : "";
 
-  const subplotBlock = params.subplotBoard !== "(文件尚未创建)"
-    ? `\n## 当前支线进度板\n${params.subplotBoard}\n`
+  const subplotBlock = !isMissing(params.subplotBoard)
+    ? language === "en"
+      ? `\n## Current Subplot Board\n${params.subplotBoard}\n`
+      : language === "ko"
+        ? `\n## 현재 서브플롯 보드\n${params.subplotBoard}\n`
+        : `\n## 当前支线进度板\n${params.subplotBoard}\n`
     : "";
 
-  const emotionalBlock = params.emotionalArcs !== "(文件尚未创建)"
-    ? `\n## 当前情感弧线\n${params.emotionalArcs}\n`
+  const emotionalBlock = !isMissing(params.emotionalArcs)
+    ? language === "en"
+      ? `\n## Current Emotional Arcs\n${params.emotionalArcs}\n`
+      : language === "ko"
+        ? `\n## 현재 감정선\n${params.emotionalArcs}\n`
+        : `\n## 当前情感弧线\n${params.emotionalArcs}\n`
     : "";
 
-  const matrixBlock = params.characterMatrix !== "(文件尚未创建)"
-    ? `\n## 当前角色交互矩阵\n${params.characterMatrix}\n`
+  const matrixBlock = !isMissing(params.characterMatrix)
+    ? language === "en"
+      ? `\n## Current Character Matrix\n${params.characterMatrix}\n`
+      : language === "ko"
+        ? `\n## 현재 캐릭터 매트릭스\n${params.characterMatrix}\n`
+        : `\n## 当前角色交互矩阵\n${params.characterMatrix}\n`
     : "";
 
   const observationsBlock = params.observations
-    ? `\n## 观察日志（由 Observer 提取，包含本章所有事实变化）\n${params.observations}\n\n基于以上观察日志和正文，更新所有追踪文件。确保观察日志中的每一项变化都反映在对应的文件中。\n`
+    ? language === "en"
+      ? `\n## Observation Log (extracted by Observer)\n${params.observations}\n\nUpdate every truth file from the observations above and the chapter text. Reflect every factual change.\n`
+      : language === "ko"
+        ? `\n## 관찰 로그 (Observer 추출 결과)\n${params.observations}\n\n위 관찰 로그와 본문을 바탕으로 모든 truth 파일을 업데이트하세요. 관찰된 사실 변화를 빠짐없이 반영하세요.\n`
+        : `\n## 观察日志（由 Observer 提取，包含本章所有事实变化）\n${params.observations}\n\n基于以上观察日志和正文，更新所有追踪文件。确保观察日志中的每一项变化都反映在对应的文件中。\n`
     : "";
   const selectedEvidenceBlock = params.selectedEvidenceBlock
-    ? `\n## 已选长程证据\n${params.selectedEvidenceBlock}\n`
+    ? language === "en"
+      ? `\n## Selected Long-Range Evidence\n${params.selectedEvidenceBlock}\n`
+      : language === "ko"
+        ? `\n## 선택된 장기 증거\n${params.selectedEvidenceBlock}\n`
+        : `\n## 已选长程证据\n${params.selectedEvidenceBlock}\n`
     : "";
   const controlBlock = params.governedControlBlock ?? "";
   const outlineBlock = controlBlock.length === 0
-    ? `\n## 卷纲\n${params.volumeOutline}\n`
+    ? language === "en"
+      ? `\n## Volume Outline\n${params.volumeOutline}\n`
+      : language === "ko"
+        ? `\n## 권별 아웃라인\n${params.volumeOutline}\n`
+        : `\n## 卷纲\n${params.volumeOutline}\n`
     : "";
   const validationFeedbackBlock = params.validationFeedback
-    ? `\n## 状态校验反馈\n${params.validationFeedback}\n\n请严格纠正这些矛盾，只修正 truth files，不要改写正文，不要引入正文中不存在的新事实。\n`
+    ? language === "en"
+      ? `\n## State Validation Feedback\n${params.validationFeedback}\n\nCorrect these contradictions in the truth files only. Do not rewrite prose or invent new facts.\n`
+      : language === "ko"
+        ? `\n## 상태 검증 피드백\n${params.validationFeedback}\n\n이 모순들은 truth 파일에서만 수정하세요. 본문을 고치거나 새 사실을 만들지 마세요.\n`
+        : `\n## 状态校验反馈\n${params.validationFeedback}\n\n请严格纠正这些矛盾，只修正 truth files，不要改写正文，不要引入正文中不存在的新事实。\n`
     : "";
+
+  if (language === "en") {
+    return `Analyze Chapter ${params.chapterNumber} "${params.title}" and update all truth files.
+${observationsBlock}
+${validationFeedbackBlock}
+## Chapter Text
+
+${params.content}
+${controlBlock}
+
+## Current State Card
+${params.currentState}
+${ledgerBlock}
+## Pending Hooks
+${params.hooks}
+${selectedEvidenceBlock}${summariesBlock}${subplotBlock}${emotionalBlock}${matrixBlock}
+${outlineBlock}
+
+Return the settlement strictly in the === TAG === format.`;
+  }
+
+  if (language === "ko") {
+    return `제${params.chapterNumber}화 "${params.title}"를 분석하고 모든 truth 파일을 업데이트하세요.
+${observationsBlock}
+${validationFeedbackBlock}
+## 본문
+
+${params.content}
+${controlBlock}
+
+## 현재 상태 카드
+${params.currentState}
+${ledgerBlock}
+## 복선 현황
+${params.hooks}
+${selectedEvidenceBlock}${summariesBlock}${subplotBlock}${emotionalBlock}${matrixBlock}
+${outlineBlock}
+
+정산 결과는 반드시 === TAG === 형식으로 출력하세요.`;
+  }
 
   return `请分析第${params.chapterNumber}章「${params.title}」的正文，更新所有追踪文件。
 ${observationsBlock}

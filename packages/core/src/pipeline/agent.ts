@@ -628,8 +628,10 @@ function containsProgressManipulation(content: string): boolean {
     /\blastAppliedChapter\b/i,
     /\|\s*Current Chapter\s*\|\s*\d+\s*\|/i,
     /\|\s*当前章(?:节)?\s*\|\s*\d+\s*\|/,
+    /\|\s*현재\s*화수\s*\|\s*\d+\s*\|/,
     /\bCurrent Chapter\b\s*[:：]\s*\d+/i,
     /当前章(?:节)?\s*[:：]\s*\d+/,
+    /현재\s*화수\s*[:：]\s*\d+/,
     /\bprogress\b\s*[:：]\s*\d+/i,
     /进度\s*[:：]\s*\d+/,
   ];

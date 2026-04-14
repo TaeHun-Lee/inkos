@@ -188,8 +188,17 @@ export class PipelineRunner {
     this.state = new StateManager(config.projectRoot);
   }
 
-  private localize(language: LengthLanguage, messages: { zh: string; en: string }): string {
-    return language === "en" ? messages.en : messages.zh;
+  private localize(
+    language: LengthLanguage,
+    messages: { zh: string; en: string; ko?: string },
+  ): string {
+    if (language === "en") {
+      return messages.en;
+    }
+    if (language === "ko") {
+      return messages.ko ?? messages.zh;
+    }
+    return messages.zh;
   }
 
   private async resolveBookLanguage(
@@ -217,20 +226,31 @@ export class PipelineRunner {
   }
 
   private languageFromLengthSpec(lengthSpec: Pick<LengthSpec, "countingMode">): LengthLanguage {
-    return lengthSpec.countingMode === "en_words" ? "en" : "zh";
+    if (lengthSpec.countingMode === "en_words") return "en";
+    if (lengthSpec.countingMode === "ko_chars") return "ko";
+    return "zh";
   }
 
-  private logStage(language: LengthLanguage, message: { zh: string; en: string }): void {
+  private logStage(
+    language: LengthLanguage,
+    message: { zh: string; en: string; ko?: string },
+  ): void {
     this.config.logger?.info(
-      `${this.localize(language, { zh: "阶段：", en: "Stage: " })}${this.localize(language, message)}`,
+      `${this.localize(language, { zh: "阶段：", en: "Stage: ", ko: "단계: " })}${this.localize(language, message)}`,
     );
   }
 
-  private logInfo(language: LengthLanguage, message: { zh: string; en: string }): void {
+  private logInfo(
+    language: LengthLanguage,
+    message: { zh: string; en: string; ko?: string },
+  ): void {
     this.config.logger?.info(this.localize(language, message));
   }
 
-  private logWarn(language: LengthLanguage, message: { zh: string; en: string }): void {
+  private logWarn(
+    language: LengthLanguage,
+    message: { zh: string; en: string; ko?: string },
+  ): void {
     this.config.logger?.warn(this.localize(language, message));
   }
 
@@ -258,7 +278,7 @@ export class PipelineRunner {
     readonly mode: "original" | "fanfic" | "series";
     readonly sourceCanon?: string;
     readonly styleGuide?: string;
-    readonly language: "zh" | "en";
+    readonly language: "zh" | "en" | "ko";
     readonly stageLanguage: LengthLanguage;
     readonly maxRetries?: number;
   }): Promise<ArchitectOutput> {
@@ -322,31 +342,45 @@ export class PipelineRunner {
       }>;
       readonly overallFeedback: string;
     },
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     const dimensionLines = review.dimensions
       .map((dimension) => (
         language === "en"
           ? `- ${dimension.name} [${dimension.score}]: ${dimension.feedback}`
-          : `- ${dimension.name}（${dimension.score}分）：${dimension.feedback}`
+          : language === "ko"
+            ? `- ${dimension.name} (${dimension.score}점): ${dimension.feedback}`
+            : `- ${dimension.name}（${dimension.score}分）：${dimension.feedback}`
       ))
       .join("\n");
 
-    return language === "en"
-      ? [
-          "## Overall Feedback",
-          review.overallFeedback,
-          "",
-          "## Dimension Notes",
-          dimensionLines || "- none",
-        ].join("\n")
-      : [
-          "## 总评",
-          review.overallFeedback,
-          "",
-          "## 分项问题",
-          dimensionLines || "- 无",
-        ].join("\n");
+    if (language === "en") {
+      return [
+        "## Overall Feedback",
+        review.overallFeedback,
+        "",
+        "## Dimension Notes",
+        dimensionLines || "- none",
+      ].join("\n");
+    }
+
+    if (language === "ko") {
+      return [
+        "## 총평",
+        review.overallFeedback,
+        "",
+        "## 항목별 메모",
+        dimensionLines || "- 없음",
+      ].join("\n");
+    }
+
+    return [
+      "## 总评",
+      review.overallFeedback,
+      "",
+      "## 分项问题",
+      dimensionLines || "- 无",
+    ].join("\n");
   }
 
   private agentCtx(bookId?: string): AgentContext {
@@ -454,7 +488,7 @@ export class PipelineRunner {
     this.logStage(stageLanguage, { zh: "生成基础设定", en: "generating foundation" });
     const { profile: gp } = await this.loadGenreProfile(book.genre);
     const reviewer = new FoundationReviewerAgent(this.agentCtxFor("foundation-reviewer", book.id));
-    const resolvedLanguage = (book.language ?? gp.language) === "en" ? "en" as const : "zh" as const;
+    const resolvedLanguage = book.language ?? gp.language ?? "zh";
     const foundation = await this.generateAndReviewFoundation({
       generate: (reviewFeedback) => architect.generateFoundation(
         book,
@@ -552,7 +586,7 @@ export class PipelineRunner {
     const reviewer = new FoundationReviewerAgent(this.agentCtxFor("foundation-reviewer", book.id));
     this.logStage(stageLanguage, { zh: "生成同人基础设定", en: "generating fanfic foundation" });
     const { profile: gp } = await this.loadGenreProfile(book.genre);
-    const resolvedLanguage = (book.language ?? gp.language) === "en" ? "en" as const : "zh" as const;
+    const resolvedLanguage = book.language ?? gp.language ?? "zh";
     const foundation = await this.generateAndReviewFoundation({
       generate: (reviewFeedback) => architect.generateFanficFoundation(
         book,
@@ -2018,7 +2052,7 @@ ${matrix}`,
               generate: (reviewFeedback) => architect.generateFoundationFromImport(book, allText, undefined, reviewFeedback, { importMode: "series" }),
               reviewer: new FoundationReviewerAgent(this.agentCtxFor("foundation-reviewer", input.bookId)),
               mode: "series",
-              language: resolvedLanguage === "en" ? "en" : "zh",
+              language: resolvedLanguage,
               stageLanguage: resolvedLanguage,
             })
           : await architect.generateFoundationFromImport(book, allText);
@@ -2253,10 +2287,11 @@ ${matrix}`,
         this.buildImportReplayStateSeed(language),
         "utf-8",
       ),
-      // NOTE: pending_hooks.md intentionally NOT reset here — hooks are
-      // chapter-content-specific and user may have invested significant
-      // effort in tuning them. The replay will incrementally add new hooks
-      // detected from the imported chapters without destroying existing ones.
+      writeFile(
+        join(storyDir, "pending_hooks.md"),
+        this.buildImportReplayHooksSeed(language),
+        "utf-8",
+      ),
       rm(join(storyDir, "chapter_summaries.md"), { force: true }),
       rm(join(storyDir, "subplot_board.md"), { force: true }),
       rm(join(storyDir, "emotional_arcs.md"), { force: true }),
@@ -2289,6 +2324,23 @@ ${matrix}`,
       ].join("\n");
     }
 
+    if (language === "ko") {
+      return [
+        "# 현재 상태",
+        "",
+        "| 항목 | 값 |",
+        "| --- | --- |",
+        "| 현재 화수 | 0 |",
+        "| 현재 위치 | (미설정) |",
+        "| 주인공 상태 | (미설정) |",
+        "| 현재 목표 | (미설정) |",
+        "| 현재 제약 | (미설정) |",
+        "| 현재 관계 | (미설정) |",
+        "| 현재 갈등 | (미설정) |",
+        "",
+      ].join("\n");
+    }
+
     return [
       "# 当前状态",
       "",
@@ -2311,6 +2363,16 @@ ${matrix}`,
         "# Pending Hooks",
         "",
         "| hook_id | start_chapter | type | status | last_advanced_chapter | expected_payoff | notes |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        "",
+      ].join("\n");
+    }
+
+    if (language === "ko") {
+      return [
+        "# 복선 현황",
+        "",
+        "| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 비고 |",
         "| --- | --- | --- | --- | --- | --- | --- |",
         "",
       ].join("\n");

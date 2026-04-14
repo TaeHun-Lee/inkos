@@ -371,12 +371,12 @@ function selectRelevantFacts(
   queryTerms: ReadonlyArray<string>,
 ): Fact[] {
   const prioritizedPredicates = [
-    /^(当前冲突|current conflict)$/i,
-    /^(当前目标|current goal)$/i,
-    /^(主角状态|protagonist state)$/i,
-    /^(当前限制|current constraint)$/i,
-    /^(当前位置|current location)$/i,
-    /^(当前敌我|current alliances|current relationships)$/i,
+    /^(当前冲突|current conflict|현재 갈등)$/i,
+    /^(当前目标|current goal|현재 목표)$/i,
+    /^(主角状态|protagonist state|주인공 상태)$/i,
+    /^(当前限制|current constraint|현재 제약)$/i,
+    /^(当前位置|current location|현재 위치)$/i,
+    /^(当前敌我|current alliances|current relationships|현재 관계)$/i,
   ];
 
   return facts

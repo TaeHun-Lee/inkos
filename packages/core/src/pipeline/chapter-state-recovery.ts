@@ -29,8 +29,21 @@ export interface SettlementRetryParams {
   readonly oldHooks: string;
   readonly originalValidation: ValidationResult;
   readonly language: LengthLanguage;
-  readonly logWarn?: (message: { zh: string; en: string }) => void;
+  readonly logWarn?: (message: { zh: string; en: string; ko?: string }) => void;
   readonly logger?: Pick<Logger, "warn">;
+}
+
+function localize(
+  language: LengthLanguage,
+  messages: { zh: string; en: string; ko?: string },
+): string {
+  if (language === "en") {
+    return messages.en;
+  }
+  if (language === "ko") {
+    return messages.ko ?? messages.zh;
+  }
+  return messages.zh;
 }
 
 export type SettlementRetryResult =
@@ -50,6 +63,7 @@ export async function retrySettlementAfterValidationFailure(
   params.logWarn?.({
     zh: `状态校验失败，正在仅重试结算层（第${params.chapterNumber}章）`,
     en: `State validation failed; retrying settlement only for chapter ${params.chapterNumber}`,
+    ko: `상태 검증 실패로 ${params.chapterNumber}화 결산 단계만 재시도합니다`,
   });
 
   const retryOutput = await params.writer.settleChapterState({
@@ -87,6 +101,7 @@ export async function retrySettlementAfterValidationFailure(
     params.logWarn?.({
       zh: `状态校验重试后，第${params.chapterNumber}章仍有 ${retryValidation.warnings.length} 条警告`,
       en: `State validation retry still reports ${retryValidation.warnings.length} warning(s) for chapter ${params.chapterNumber}`,
+      ko: `상태 검증 재시도 후에도 ${params.chapterNumber}화에 경고 ${retryValidation.warnings.length}건이 남아 있습니다`,
     });
     for (const warning of retryValidation.warnings) {
       params.logger?.warn(`  [${warning.category}] ${warning.description}`);
@@ -112,14 +127,23 @@ export function buildStateValidationFeedback(
   language: LengthLanguage,
 ): string {
   if (warnings.length === 0) {
-    return language === "en"
-      ? "The previous settlement contradicted the chapter text. Reconcile truth files strictly to the body."
-      : "上一次状态结算与正文矛盾。请严格以正文为准修正 truth files。";
+    return localize(language, {
+      zh: "上一次状态结算与正文矛盾。请严格以正文为准修正 truth files。",
+      en: "The previous settlement contradicted the chapter text. Reconcile truth files strictly to the body.",
+      ko: "이전 상태 결산이 본문과 충돌했습니다. 본문을 기준으로 truth files를 엄격히 바로잡으세요.",
+    });
   }
 
   if (language === "en") {
     return [
       "The previous settlement failed validation. Fix these contradictions against the chapter body:",
+      ...warnings.map((warning) => `- [${warning.category}] ${warning.description}`),
+    ].join("\n");
+  }
+
+  if (language === "ko") {
+    return [
+      "이전 상태 결산이 검증에 실패했습니다. 본문과 대조해 아래 모순을 수정하세요:",
       ...warnings.map((warning) => `- [${warning.category}] ${warning.description}`),
     ].join("\n");
   }
@@ -139,21 +163,27 @@ export function buildStateDegradedIssues(
       severity: "warning" as const,
       category: "state-validation",
       description: warning.description,
-      suggestion: language === "en"
-        ? "Repair chapter state from the persisted body before continuing."
-        : "请先基于已保存正文修复本章 state，再继续后续章节。",
+      suggestion: localize(language, {
+        zh: "请先基于已保存正文修复本章 state，再继续后续章节。",
+        en: "Repair chapter state from the persisted body before continuing.",
+        ko: "저장된 본문을 기준으로 이번 화의 state를 먼저 복구한 뒤 다음 화로 진행하세요.",
+      }),
     }));
   }
 
   return [{
     severity: "warning",
     category: "state-validation",
-    description: language === "en"
-      ? "State validation still failed after settlement retry."
-      : "状态结算重试后仍未通过校验。",
-    suggestion: language === "en"
-      ? "Repair chapter state from the persisted body before continuing."
-      : "请先基于已保存正文修复本章 state，再继续后续章节。",
+    description: localize(language, {
+      zh: "状态结算重试后仍未通过校验。",
+      en: "State validation still failed after settlement retry.",
+      ko: "상태 결산 재시도 후에도 검증을 통과하지 못했습니다.",
+    }),
+    suggestion: localize(language, {
+      zh: "请先基于已保存正文修复本章 state，再继续后续章节。",
+      en: "Repair chapter state from the persisted body before continuing.",
+      ko: "저장된 본문을 기준으로 이번 화의 state를 먼저 복구한 뒤 다음 화로 진행하세요.",
+    }),
   }];
 }
 

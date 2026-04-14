@@ -51,7 +51,7 @@ export function parseCreativeOutput(
  */
 function fallbackExtractContent(raw: string, countingMode: LengthCountingMode): string {
   // Try markdown heading: # 第N章 ... followed by content
-  const headingMatch = raw.match(/^#\s*第\d+章[^\n]*\n+([\s\S]+)/m);
+  const headingMatch = raw.match(/^#\s*(?:第\d+章|제\s*\d+\s*화)[^\n]*\n+([\s\S]+)/m);
   if (headingMatch) {
     return headingMatch[1]!.trim();
   }
@@ -103,6 +103,10 @@ function fallbackExtractTitle(
   if (headingMatch) {
     return headingMatch[1]!.trim();
   }
+  const koreanHeadingMatch = raw.match(/^#\s*제\s*\d+\s*화\s*[:：-]?\s*(.+)/m);
+  if (koreanHeadingMatch) {
+    return koreanHeadingMatch[1]!.trim();
+  }
   if (countingMode === "en_words") {
     const englishHeadingMatch = raw.match(/^#\s*Chapter\s+\d+(?::|\s+)\s*(.+)/im);
     if (englishHeadingMatch) {
@@ -110,7 +114,7 @@ function fallbackExtractTitle(
     }
   }
   // Try: 章节标题：Title or CHAPTER_TITLE: Title (without === delimiters)
-  const labelMatch = raw.match(/(?:章节标题|CHAPTER_TITLE)[：:]\s*(.+)/);
+  const labelMatch = raw.match(/(?:章节标题|CHAPTER_TITLE|제목)[：:]\s*(.+)/);
   if (labelMatch) {
     return labelMatch[1]!.trim();
   }
@@ -162,17 +166,29 @@ function defaultChapterTitle(
   chapterNumber: number,
   countingMode: LengthCountingMode,
 ): string {
-  return countingMode === "en_words" ? `Chapter ${chapterNumber}` : `第${chapterNumber}章`;
+  if (countingMode === "en_words") {
+    return `Chapter ${chapterNumber}`;
+  }
+  if (countingMode === "ko_chars") {
+    return `제${chapterNumber}화`;
+  }
+  return `第${chapterNumber}章`;
 }
 
 function defaultStatePlaceholder(countingMode: LengthCountingMode): string {
-  return countingMode === "en_words" ? "(state card not updated)" : "(状态卡未更新)";
+  if (countingMode === "en_words") return "(state card not updated)";
+  if (countingMode === "ko_chars") return "(상태 카드 미갱신)";
+  return "(状态卡未更新)";
 }
 
 function defaultLedgerPlaceholder(countingMode: LengthCountingMode): string {
-  return countingMode === "en_words" ? "(ledger not updated)" : "(账本未更新)";
+  if (countingMode === "en_words") return "(ledger not updated)";
+  if (countingMode === "ko_chars") return "(장부 미갱신)";
+  return "(账本未更新)";
 }
 
 function defaultHooksPlaceholder(countingMode: LengthCountingMode): string {
-  return countingMode === "en_words" ? "(hooks pool not updated)" : "(伏笔池未更新)";
+  if (countingMode === "en_words") return "(hooks pool not updated)";
+  if (countingMode === "ko_chars") return "(복선 현황 미갱신)";
+  return "(伏笔池未更新)";
 }

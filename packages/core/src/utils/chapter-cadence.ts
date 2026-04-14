@@ -42,6 +42,8 @@ const HIGH_TENSION_KEYWORDS = [
   "紧张", "冷硬", "压抑", "逼仄", "肃杀", "沉重", "凝重",
   "冷峻", "压迫", "阴沉", "焦灼", "窒息", "凛冽", "锋利",
   "克制", "危机", "对峙", "绷紧", "僵持", "杀意",
+  "긴장", "냉혹", "압박", "압박감", "억눌", "음산", "불길",
+  "어둡", "냉랭", "숨막", "위기", "대치", "팽팽", "살기",
   "tense", "cold", "oppressive", "grim", "ominous", "dark",
   "bleak", "hostile", "threatening", "heavy", "suffocating",
 ];
@@ -53,7 +55,7 @@ const ENGLISH_STOP_WORDS = new Set([
 
 export function analyzeChapterCadence(params: {
   readonly rows: ReadonlyArray<CadenceSummaryRow>;
-  readonly language: "zh" | "en";
+  readonly language: "zh" | "en" | "ko";
 }): ChapterCadenceAnalysis {
   const recentRows = [...params.rows]
     .sort((left, right) => left.chapter - right.chapter)
@@ -142,7 +144,7 @@ function analyzeMoodPressure(
 
 function analyzeTitlePressure(
   rows: ReadonlyArray<CadenceSummaryRow>,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
 ): TitleCadencePressure | undefined {
   const titles = rows
     .map((row) => row.title.trim())
@@ -179,13 +181,23 @@ function analyzeTitlePressure(
   return undefined;
 }
 
-function extractTitleTokens(title: string, language: "zh" | "en"): string[] {
+function extractTitleTokens(title: string, language: "zh" | "en" | "ko"): string[] {
   if (language === "en") {
     const words = title.match(/[a-z]{4,}/gi) ?? [];
     return [...new Set(
       words
         .map((word) => word.toLowerCase())
-        .filter((word) => !ENGLISH_STOP_WORDS.has(word)),
+      .filter((word) => !ENGLISH_STOP_WORDS.has(word)),
+    )];
+  }
+
+  if (language === "ko") {
+    return [...new Set(
+      title
+        .toLowerCase()
+        .replace(/[^ㄱ-ㅎㅏ-ㅣ가-힣a-z0-9\s]+/gi, " ")
+        .split(/\s+/)
+        .filter((token) => token.length > 0),
     )];
   }
 
@@ -205,5 +217,5 @@ function extractTitleTokens(title: string, language: "zh" | "en"): string[] {
 function isMeaningfulValue(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   if (!normalized) return false;
-  return normalized !== "none" && normalized !== "(none)" && normalized !== "无";
+  return normalized !== "none" && normalized !== "(none)" && normalized !== "无" && normalized !== "없음";
 }

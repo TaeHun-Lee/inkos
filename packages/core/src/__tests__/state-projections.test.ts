@@ -127,4 +127,24 @@ describe("state projections", () => {
       "",
     ].join("\n"));
   });
+
+  it("renders Korean projection headers and placeholders", () => {
+    const hooks = renderHooksProjection({
+      hooks: [],
+    }, "ko");
+    const summaries = renderChapterSummariesProjection({
+      rows: [],
+    }, "ko");
+    const current = renderCurrentStateProjection({
+      chapter: 3,
+      facts: [],
+    }, "ko");
+
+    expect(hooks).toContain("# 복선 현황");
+    expect(hooks).toContain("| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |");
+    expect(summaries).toContain("# 화별 요약");
+    expect(summaries).toContain("| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |");
+    expect(current).toContain("# 현재 상태");
+    expect(current).toContain("| 현재 위치 | (미설정) |");
+  });
 });

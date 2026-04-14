@@ -146,7 +146,7 @@ export class PlannerAgent extends BaseAgent {
       .sort((left, right) => left.chapter - right.chapter)
       .slice(-4);
     const cadence = analyzeChapterCadence({
-      language: this.isChineseLanguage(input.language) ? "zh" : "en",
+      language: this.isChineseLanguage(input.language) ? "zh" : this.isKoreanLanguage(input.language) ? "ko" : "en",
       rows: recentSummaries.map((summary) => ({
         chapter: summary.chapter,
         title: summary.title,
@@ -202,6 +202,11 @@ export class PlannerAgent extends BaseAgent {
       "禁止",
       "避免",
       "避雷",
+      "피해야 할 것",
+      "금지",
+      "주의",
+      "회피",
+      "하지 말 것",
     ]);
     const focusAvoids = avoidSection
       ? this.extractListItems(avoidSection, 10)
@@ -210,7 +215,7 @@ export class PlannerAgent extends BaseAgent {
         .map((line) => line.trim())
         .filter((line) =>
           line.startsWith("-") &&
-          /avoid|don't|do not|不要|别|禁止/i.test(line),
+          /avoid|don't|do not|不要|别|禁止|피하|금지|하지 말|삼가|회피/i.test(line),
         )
         .map((line) => this.cleanListItem(line))
         .filter((line): line is string => Boolean(line));
@@ -234,7 +239,7 @@ export class PlannerAgent extends BaseAgent {
     const outlineText = outlineNode ?? volumeOutline;
     if (!outlineText || outlineText === "(文件尚未创建)") return [];
     if (externalContext) {
-      const indicatesOverride = /ignore|skip|defer|instead|不要|别|先别|暂停/i.test(externalContext);
+      const indicatesOverride = /ignore|skip|defer|instead|不要|别|先别|暂停|무시|건너뛰|미루|대신|잠시|보류/i.test(externalContext);
       if (!indicatesOverride && this.hasKeywordOverlap(externalContext, outlineText)) return [];
 
       return [
@@ -289,6 +294,11 @@ export class PlannerAgent extends BaseAgent {
       "当前聚焦",
       "当前焦点",
       "近期聚焦",
+      "현재 초점",
+      "활성 초점",
+      "현재 집중",
+      "현재 중점",
+      "우선 초점",
     ]) ?? currentFocus;
     const directives = this.extractFocusStyleItems(focusSection, 3);
     if (directives.length === 0) {
@@ -307,6 +317,11 @@ export class PlannerAgent extends BaseAgent {
       "本章覆盖",
       "临时覆盖",
       "当前覆盖",
+      "로컬 오버라이드",
+      "명시적 오버라이드",
+      "이번 화 오버라이드",
+      "임시 오버라이드",
+      "현재 오버라이드",
     ]);
     if (!overrideSection) {
       return undefined;
@@ -327,6 +342,11 @@ export class PlannerAgent extends BaseAgent {
       "当前聚焦",
       "当前焦点",
       "近期聚焦",
+      "현재 초점",
+      "활성 초점",
+      "현재 집중",
+      "현재 중점",
+      "우선 초점",
     ]) ?? currentFocus;
     return this.extractListItems(focusSection, limit);
   }
@@ -343,6 +363,8 @@ export class PlannerAgent extends BaseAgent {
 
     return this.isChineseLanguage(language)
       ? "不要继续依赖卷纲的 fallback 指令，必须把本章推进到新的弧线节点或地点变化。"
+      : this.isKoreanLanguage(language)
+        ? "아웃라인 fallback 지시에만 기대지 말고, 이번 화를 새로운 아크 비트나 장소 변화로 밀어가세요."
       : "Do not keep leaning on the outline fallback. Force this chapter toward a fresh arc beat or location change.";
   }
 
@@ -357,6 +379,8 @@ export class PlannerAgent extends BaseAgent {
 
     return this.isChineseLanguage(language)
       ? `最近章节连续停留在“${repeatedType}”，本章必须更换场景容器、地点或行动方式。`
+      : this.isKoreanLanguage(language)
+        ? `최근 화들이 "${repeatedType}" 패턴에 머물러 있습니다. 이번 화는 장면 용기, 장소, 행동 방식을 바꾸세요.`
       : `Recent chapters are stuck in repeated ${repeatedType} beats. Change the scene container, location, or action pattern this chapter.`;
   }
 
@@ -371,6 +395,8 @@ export class PlannerAgent extends BaseAgent {
 
     return this.isChineseLanguage(language)
       ? `最近${moods.length}章情绪持续高压（${moods.slice(0, 3).join("、")}），本章必须降调——安排日常/喘息/温情/幽默场景，让读者呼吸。`
+      : this.isKoreanLanguage(language)
+        ? `최근 ${moods.length}화가 계속 고압 감정선(${moods.slice(0, 3).join(", ")})입니다. 이번 화는 일상, 숨 고르기, 온기, 유머로 톤을 낮춰 독자에게 숨을 주세요.`
       : `The last ${moods.length} chapters have been relentlessly tense (${moods.slice(0, 3).join(", ")}). This chapter must downshift — write a quieter scene with warmth, humor, or breathing room.`;
   }
 
@@ -385,19 +411,25 @@ export class PlannerAgent extends BaseAgent {
 
     return this.isChineseLanguage(language)
       ? `标题不要再围绕“${repeatedToken}”重复命名，换一个新的意象或动作焦点。`
+      : this.isKoreanLanguage(language)
+        ? `이번 화 제목은 더 이상 "${repeatedToken}" 축으로 반복하지 말고, 새로운 이미지나 행동 초점으로 바꾸세요.`
       : `Avoid another ${repeatedToken}-centric title. Pick a new image or action focus for this chapter title.`;
   }
 
-  private renderHookBudget(activeCount: number, language: "zh" | "en"): string {
+  private renderHookBudget(activeCount: number, language: "zh" | "en" | "ko"): string {
     const cap = 12;
     if (activeCount < 10) {
       return language === "en"
         ? `### Hook Budget\n- ${activeCount} active hooks (capacity: ${cap})`
+        : language === "ko"
+          ? `### 복선 예산\n- 현재 활성 복선 ${activeCount}개 (최대 ${cap})`
         : `### 伏笔预算\n- 当前 ${activeCount} 条活跃伏笔（容量：${cap}）`;
     }
     const remaining = Math.max(0, cap - activeCount);
     return language === "en"
       ? `### Hook Budget\n- ${activeCount} active hooks — approaching capacity (${cap}). Only ${remaining} new hook(s) allowed. Prioritize resolving existing debt over opening new threads.`
+      : language === "ko"
+        ? `### 복선 예산\n- 현재 활성 복선 ${activeCount}개로 상한(${cap})에 가깝습니다. 신규 복선은 ${remaining}개만 허용됩니다. 새 줄기를 열기보다 기존 부채를 먼저 회수하세요.`
       : `### 伏笔预算\n- 当前 ${activeCount} 条活跃伏笔——接近容量上限（${cap}）。仅剩 ${remaining} 个新坑位。优先回收旧债，不要轻易开新线。`;
   }
 
@@ -456,6 +488,8 @@ export class PlannerAgent extends BaseAgent {
     return (
       /^\((describe|briefly describe|write)\b[\s\S]*\)$/i.test(normalized)
       || /^（(?:在这里描述|描述|填写|写下)[\s\S]*）$/u.test(normalized)
+      || /^\((?:미정|추후|작성|설명)[\s\S]*\)$/u.test(normalized)
+      || /^\[(?:미정|TBD|추후)\]$/u.test(normalized)
     );
   }
 
@@ -572,6 +606,7 @@ export class PlannerAgent extends BaseAgent {
     const patterns = [
       new RegExp(`^(?:#+\\s*)?(?:[-*]\\s+)?(?:\\*\\*)?Chapter\\s*${chapterNumber}(?!\\d|\\s*[-~–—]\\s*\\d)(?:[:：-])?(?:\\*\\*)?\\s*(.*)$`, "i"),
       new RegExp(`^(?:#+\\s*)?(?:[-*]\\s+)?(?:\\*\\*)?第\\s*${chapterNumber}\\s*章(?!\\d|\\s*[-~–—]\\s*\\d)(?:[:：-])?(?:\\*\\*)?\\s*(.*)$`),
+      new RegExp(`^(?:#+\\s*)?(?:[-*]\\s+)?(?:\\*\\*)?제\\s*${chapterNumber}\\s*화(?!\\d|\\s*[-~–—]\\s*\\d)(?:[:：-])?(?:\\*\\*)?\\s*(.*)$`),
     ];
 
     return patterns
@@ -583,6 +618,7 @@ export class PlannerAgent extends BaseAgent {
     const patterns = [
       /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?Chapter\s*\d+(?!\s*[-~–—]\s*\d)(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
       /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?第\s*\d+\s*章(?!\s*[-~–—]\s*\d)(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
+      /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?제\s*\d+\s*화(?!\s*[-~–—]\s*\d)(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
     ];
 
     return patterns
@@ -604,6 +640,7 @@ export class PlannerAgent extends BaseAgent {
     const patterns = [
       /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?Chapter\s*(\d+)\s*[-~–—]\s*(\d+)\b(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
       /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?第\s*(\d+)\s*[-~–—]\s*(\d+)\s*章(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
+      /^(?:#+\s*)?(?:[-*]\s+)?(?:\*\*)?제\s*(\d+)\s*[-~–—]\s*(\d+)\s*화(?:[:：-])?(?:\*\*)?\s*(.*)$/i,
     ];
 
     return patterns
@@ -635,12 +672,13 @@ export class PlannerAgent extends BaseAgent {
   private extractKeywords(content: string): string[] {
     const english = content.match(/[a-z]{4,}/gi) ?? [];
     const chinese = content.match(/[\u4e00-\u9fff]{2,4}/g) ?? [];
-    return this.unique([...english, ...chinese]);
+    const korean = content.match(/[가-힣]{2,5}/g) ?? [];
+    return this.unique([...english, ...chinese, ...korean]);
   }
 
   private renderIntentMarkdown(
     intent: ChapterIntent,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
     pendingHooks: string,
     chapterSummaries: string,
     activeHookCount: number,
@@ -690,6 +728,43 @@ export class PlannerAgent extends BaseAgent {
       this.renderHookBudget(activeHookCount, language),
     ].join("\n");
 
+    if (language === "ko") {
+      return [
+        "# 본화 의도",
+        "",
+        "## 목표",
+        intent.goal,
+        "",
+        "## 아웃라인 노드",
+        intent.outlineNode ?? "(없음)",
+        "",
+        "## 반드시 유지",
+        mustKeep,
+        "",
+        "## 반드시 회피",
+        mustAvoid,
+        "",
+        "## 스타일 강조",
+        styleEmphasis,
+        "",
+        "## 구조화 지시",
+        directives,
+        "",
+        "## 복선 아젠다",
+        hookAgenda,
+        "",
+        "## 충돌",
+        conflictLines,
+        "",
+        "## 복선 현황 스냅샷",
+        pendingHooks,
+        "",
+        "## 화별 요약 스냅샷",
+        chapterSummaries,
+        "",
+      ].join("\n");
+    }
+
     return [
       "# Chapter Intent",
       "",
@@ -732,6 +807,10 @@ export class PlannerAgent extends BaseAgent {
 
   private isChineseLanguage(language: string | undefined): boolean {
     return (language ?? "zh").toLowerCase().startsWith("zh");
+  }
+
+  private isKoreanLanguage(language: string | undefined): boolean {
+    return (language ?? "").toLowerCase().startsWith("ko");
   }
 
   private async readFileOrDefault(path: string): Promise<string> {

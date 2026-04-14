@@ -87,4 +87,18 @@ describe("analyzeAITells", () => {
     const warningIssues = result.issues.filter((i) => i.severity === "warning");
     expect(warningIssues).toHaveLength(0);
   });
+
+  it("detects Korean hedge and transition overuse", () => {
+    const content = [
+      "어쩌면 그는 아마도 틀렸는지도 몰랐다. 그러나 그는 또 그러나라고 말하듯 숨을 골랐다.",
+      "",
+      "아마도 이번에는 다를지도 몰랐다. 그러나 방 안의 공기는 그러나라는 말처럼 무거웠다.",
+      "",
+      "어쩌면 이것도 아마도 같은 반복일 뿐이었다. 그러나 결국 그러나만 남았다.",
+    ].join("\n");
+
+    const result = analyzeAITells(content, "ko");
+    expect(result.issues.some((issue) => issue.category === "회피어")).toBe(true);
+    expect(result.issues.some((issue) => issue.category === "전환어 밀도")).toBe(true);
+  });
 });

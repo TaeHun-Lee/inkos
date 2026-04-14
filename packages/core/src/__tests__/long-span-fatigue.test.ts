@@ -157,4 +157,27 @@ describe("analyzeLongSpanFatigue", () => {
       await rm(join(bookDir, ".."), { recursive: true, force: true });
     }
   });
+
+  it("warns in Korean when recent chapter endings are highly similar", async () => {
+    const bookDir = await createBookDir("inkos-long-span-ko-ending-test-");
+
+    await Promise.all([
+      writeChapter(bookDir, 1, "빚", "새벽 공기가 차갑게 내려앉았다. 그는 끝내 그 빚이 아직 더 무거워졌다는 사실을 인정했다."),
+      writeChapter(bookDir, 2, "무게", "골목 끝 불빛이 흔들렸다. 그는 끝내 그 빚이 아직 더 무거워졌다는 사실을 삼켰다."),
+    ]);
+
+    try {
+      const result = await analyzeLongSpanFatigue({
+        bookDir,
+        chapterNumber: 3,
+        chapterContent: "계단참은 비어 있었다. 그는 끝내 그 빚이 아직 더 무거워졌다는 사실을 외면하지 못했다.",
+        language: "ko",
+      });
+
+      expect(result.issues.some((issue) => issue.category === "문장 마무리 반복")).toBe(true);
+      expect(result.issues.some((issue) => issue.description.includes("최근 3화의 마무리"))).toBe(true);
+    } finally {
+      await rm(join(bookDir, ".."), { recursive: true, force: true });
+    }
+  });
 });

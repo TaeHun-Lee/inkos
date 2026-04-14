@@ -70,6 +70,15 @@ describe("BookConfigSchema", () => {
     expect(result.chapterWordCount).toBe(3000);
   });
 
+  it("accepts Korean language metadata", () => {
+    const result = BookConfigSchema.parse({
+      ...validBook,
+      language: "ko",
+    });
+
+    expect(result.language).toBe("ko");
+  });
+
   it("rejects empty id", () => {
     expect(() =>
       BookConfigSchema.parse({ ...validBook, id: "" }),
@@ -343,6 +352,15 @@ describe("ProjectConfigSchema", () => {
     };
     const result = ProjectConfigSchema.parse(withoutNotify);
     expect(result.notify).toEqual([]);
+  });
+
+  it("accepts Korean as the project language", () => {
+    const result = ProjectConfigSchema.parse({
+      ...validProject,
+      language: "ko",
+    });
+
+    expect(result.language).toBe("ko");
   });
 
   it("defaults input governance mode to v2", () => {
@@ -767,6 +785,43 @@ describe("Length governance schemas", () => {
     expect(result.chapter).toBe(12);
     expect(result.actual).toBe(3100);
   });
+
+  it("accepts Korean character counting across length schemas", () => {
+    const spec = LengthSpecSchema.parse({
+      target: 5000,
+      softMin: 3500,
+      softMax: 6500,
+      hardMin: 3000,
+      hardMax: 7500,
+      countingMode: "ko_chars",
+      normalizeMode: "none",
+    });
+    const telemetry = LengthTelemetrySchema.parse({
+      target: 5000,
+      softMin: 3500,
+      softMax: 6500,
+      hardMin: 3000,
+      hardMax: 7500,
+      countingMode: "ko_chars",
+      writerCount: 5100,
+      postWriterNormalizeCount: 5100,
+      postReviseCount: 5050,
+      finalCount: 5050,
+      normalizeApplied: false,
+      lengthWarning: false,
+    });
+    const warning = LengthWarningSchema.parse({
+      chapter: 7,
+      target: 5000,
+      actual: 2800,
+      countingMode: "ko_chars",
+      reason: "chapter missed the Korean hard minimum",
+    });
+
+    expect(spec.countingMode).toBe("ko_chars");
+    expect(telemetry.countingMode).toBe("ko_chars");
+    expect(warning.countingMode).toBe("ko_chars");
+  });
 });
 
 describe("Runtime state schemas", () => {
@@ -781,6 +836,18 @@ describe("Runtime state schemas", () => {
 
     expect(result.language).toBe("en");
     expect(result.lastAppliedChapter).toBe(12);
+  });
+
+  it("accepts Korean runtime manifests", () => {
+    const result = StateManifestSchema.parse({
+      schemaVersion: 2,
+      language: "ko",
+      lastAppliedChapter: 3,
+      projectionVersion: 1,
+      migrationWarnings: [],
+    });
+
+    expect(result.language).toBe("ko");
   });
 
   it("accepts hook, summary, and current-state payloads", () => {

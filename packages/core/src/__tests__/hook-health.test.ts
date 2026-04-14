@@ -163,4 +163,24 @@ describe("analyzeHookHealth", () => {
 
     expect(issues.some((issue) => issue.description.includes("Opened 2 new hooks"))).toBe(false);
   });
+
+  it("localizes payoff-pressure warnings in Korean", () => {
+    const issues = analyzeHookHealth({
+      language: "ko",
+      chapterNumber: 4,
+      hooks: [
+        createHook({
+          hookId: "H001",
+          startChapter: 1,
+          lastAdvancedChapter: 1,
+          payoffTiming: "immediate",
+          expectedPayoff: "이번 화 안에 정체를 드러낸다.",
+        }),
+      ],
+    });
+
+    expect(issues.some((issue) => issue.category === "복선 부채")).toBe(true);
+    expect(issues.some((issue) => issue.description.includes("회수/진행 압력 구간"))).toBe(true);
+    expect(issues.some((issue) => issue.description.includes("기한초과"))).toBe(true);
+  });
 });

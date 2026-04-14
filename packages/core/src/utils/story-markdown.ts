@@ -7,15 +7,20 @@ import {
 
 export function renderSummarySnapshot(
   summaries: ReadonlyArray<StoredSummary>,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): string {
-  if (summaries.length === 0) return "- none";
+  if (summaries.length === 0) return language === "ko" ? "- 없음" : "- none";
 
   const headers = language === "en"
     ? [
       "| chapter | title | characters | events | stateChanges | hookActivity | mood | chapterType |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    : language === "ko"
+      ? [
+        "| 화 | 제목 | 등장인물 | 핵심사건 | 상태변화 | 복선활동 | 분위기 | 화 유형 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+      ]
     : [
       "| 章节 | 标题 | 出场人物 | 关键事件 | 状态变化 | 伏笔动态 | 情绪基调 | 章节类型 |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -38,15 +43,20 @@ export function renderSummarySnapshot(
 
 export function renderHookSnapshot(
   hooks: ReadonlyArray<StoredHook>,
-  language: "zh" | "en" = "zh",
+  language: "zh" | "en" | "ko" = "zh",
 ): string {
-  if (hooks.length === 0) return "- none";
+  if (hooks.length === 0) return language === "ko" ? "- 없음" : "- none";
 
   const headers = language === "en"
     ? [
       "| hook_id | start_chapter | type | status | last_advanced | expected_payoff | payoff_timing | notes |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
+    : language === "ko"
+      ? [
+        "| hook_id | 시작화 | 유형 | 상태 | 최근진행 | 예상회수 | 회수시점 | 비고 |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+      ]
     : [
       "| hook_id | 起始章节 | 类型 | 状态 | 最近推进 | 预期回收 | 回收节奏 | 备注 |",
       "| --- | --- | --- | --- | --- | --- | --- | --- |",
@@ -172,20 +182,20 @@ export function parseMarkdownTableRows(markdown: string): string[][] {
 export function isStateTableHeaderRow(row: ReadonlyArray<string>): boolean {
   const first = (row[0] ?? "").trim().toLowerCase();
   const second = (row[1] ?? "").trim().toLowerCase();
-  return (first === "字段" && second === "值") || (first === "field" && second === "value");
+  return (first === "字段" && second === "值") || (first === "field" && second === "value") || (first === "항목" && second === "값");
 }
 
 export function isCurrentChapterLabel(label: string): boolean {
-  return /^(当前章节|current chapter)$/i.test(label.trim());
+  return /^(当前章节|current chapter|현재 화수)$/i.test(label.trim());
 }
 
 export function inferFactSubject(label: string): string {
-  if (/^(当前位置|current location)$/i.test(label)) return "protagonist";
-  if (/^(主角状态|protagonist state)$/i.test(label)) return "protagonist";
-  if (/^(当前目标|current goal)$/i.test(label)) return "protagonist";
-  if (/^(当前限制|current constraint)$/i.test(label)) return "protagonist";
-  if (/^(当前敌我|current alliances|current relationships)$/i.test(label)) return "protagonist";
-  if (/^(当前冲突|current conflict)$/i.test(label)) return "protagonist";
+  if (/^(当前位置|current location|현재 위치)$/i.test(label)) return "protagonist";
+  if (/^(主角状态|protagonist state|주인공 상태)$/i.test(label)) return "protagonist";
+  if (/^(当前目标|current goal|현재 목표)$/i.test(label)) return "protagonist";
+  if (/^(当前限制|current constraint|현재 제약)$/i.test(label)) return "protagonist";
+  if (/^(当前敌我|current alliances|current relationships|현재 관계)$/i.test(label)) return "protagonist";
+  if (/^(当前冲突|current conflict|현재 갈등)$/i.test(label)) return "protagonist";
   return "current_state";
 }
 

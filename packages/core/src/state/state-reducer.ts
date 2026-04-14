@@ -178,7 +178,7 @@ function preferRicherText(primary: string, fallback: string): string {
 
 function applyCurrentStatePatch(
   currentState: CurrentStateState,
-  language: "zh" | "en",
+  language: "zh" | "en" | "ko",
   delta: RuntimeStateDelta,
 ): CurrentStateState {
   if (!delta.currentStatePatch) {
@@ -191,20 +191,29 @@ function applyCurrentStatePatch(
   const nextFacts = [...currentState.facts];
   const labels = language === "en"
     ? {
-      currentLocation: ["Current Location", "当前位置"],
-      protagonistState: ["Protagonist State", "主角状态"],
-      currentGoal: ["Current Goal", "当前目标"],
-      currentConstraint: ["Current Constraint", "当前限制"],
-      currentAlliances: ["Current Alliances", "Current Relationships", "当前敌我"],
-      currentConflict: ["Current Conflict", "当前冲突"],
+      currentLocation: ["Current Location", "当前位置", "현재 위치"],
+      protagonistState: ["Protagonist State", "主角状态", "주인공 상태"],
+      currentGoal: ["Current Goal", "当前目标", "현재 목표"],
+      currentConstraint: ["Current Constraint", "当前限制", "현재 제약"],
+      currentAlliances: ["Current Alliances", "Current Relationships", "当前敌我", "현재 관계"],
+      currentConflict: ["Current Conflict", "当前冲突", "현재 갈등"],
+    }
+    : language === "ko"
+    ? {
+      currentLocation: ["현재 위치", "Current Location", "当前位置"],
+      protagonistState: ["주인공 상태", "Protagonist State", "主角状态"],
+      currentGoal: ["현재 목표", "Current Goal", "当前目标"],
+      currentConstraint: ["현재 제약", "Current Constraint", "当前限制"],
+      currentAlliances: ["현재 관계", "Current Alliances", "Current Relationships", "当前敌我"],
+      currentConflict: ["현재 갈등", "Current Conflict", "当前冲突"],
     }
     : {
-      currentLocation: ["当前位置", "Current Location"],
-      protagonistState: ["主角状态", "Protagonist State"],
-      currentGoal: ["当前目标", "Current Goal"],
-      currentConstraint: ["当前限制", "Current Constraint"],
-      currentAlliances: ["当前敌我", "Current Alliances", "Current Relationships"],
-      currentConflict: ["当前冲突", "Current Conflict"],
+      currentLocation: ["当前位置", "Current Location", "현재 위치"],
+      protagonistState: ["主角状态", "Protagonist State", "주인공 상태"],
+      currentGoal: ["当前目标", "Current Goal", "현재 목표"],
+      currentConstraint: ["当前限制", "Current Constraint", "현재 제약"],
+      currentAlliances: ["当前敌我", "Current Alliances", "Current Relationships", "현재 관계"],
+      currentConflict: ["当前冲突", "Current Conflict", "현재 갈등"],
     };
 
   for (const [patchKey, aliases] of Object.entries(labels) as Array<[

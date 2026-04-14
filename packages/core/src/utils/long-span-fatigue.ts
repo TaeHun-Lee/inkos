@@ -18,7 +18,7 @@ export interface AnalyzeLongSpanFatigueInput {
   readonly chapterNumber: number;
   readonly chapterContent: string;
   readonly chapterSummary?: string;
-  readonly language?: "zh" | "en";
+  readonly language?: "zh" | "en" | "ko";
 }
 
 export interface EnglishVarianceBrief {
@@ -38,6 +38,9 @@ interface SummaryRow {
 
 const CHINESE_PUNCTUATION = /[，。！？；：“”‘’（）《》、\s\-—…·]/g;
 const ENGLISH_PUNCTUATION = /[^a-z0-9]+/gi;
+const KOREAN_PUNCTUATION = /[^ㄱ-ㅎㅏ-ㅣ가-힣a-z0-9]+/gi;
+
+type FatigueLanguage = "zh" | "en" | "ko";
 
 export async function buildEnglishVarianceBrief(params: {
   readonly bookDir: string;
@@ -208,7 +211,7 @@ function parseSummaryRow(line: string): SummaryRow | null {
 
 function buildChapterTypeIssue(
   cadence: ReturnType<typeof analyzeChapterCadence>,
-  language: "zh" | "en",
+  language: FatigueLanguage,
 ): LongSpanFatigueIssue | null {
   if (cadence.scenePressure?.pressure !== "high") {
     return null;
@@ -224,6 +227,15 @@ function buildChapterTypeIssue(
     };
   }
 
+  if (language === "ko") {
+    return {
+      severity: "warning",
+      category: "단조로운 리듬",
+      description: `최근 ${streak}화 동안 화 유형이 "${repeatedType}"에 머물러, 장편 리듬이 단조로워지고 있습니다.`,
+      suggestion: "다음 화는 같은 박자를 늘리지 말고 기능을 바꾸세요. 준비, 회수, 반전, 후폭풍을 의도적으로 순환시키세요.",
+    };
+  }
+
   return {
     severity: "warning",
     category: "节奏单调",
@@ -234,7 +246,7 @@ function buildChapterTypeIssue(
 
 function buildMoodIssue(
   cadence: ReturnType<typeof analyzeChapterCadence>,
-  language: "zh" | "en",
+  language: FatigueLanguage,
 ): LongSpanFatigueIssue | null {
   if (cadence.moodPressure?.pressure !== "high") {
     return null;
@@ -250,6 +262,15 @@ function buildMoodIssue(
     };
   }
 
+  if (language === "ko") {
+    return {
+      severity: "warning",
+      category: "감정 단조",
+      description: `최근 ${highTensionStreak}화 동안 고압 정서가 고정되었습니다 (${recentMoods.join(" -> ")}). 감정 완충 구간이 보이지 않습니다.`,
+      suggestion: "다시 올리기 전에 숨 돌릴 장면, 온기, 유머, 친밀감, 혹은 정적인 반추를 넣으세요.",
+    };
+  }
+
   return {
     severity: "warning",
     category: "情绪单调",
@@ -260,7 +281,7 @@ function buildMoodIssue(
 
 function buildTitleIssue(
   cadence: ReturnType<typeof analyzeChapterCadence>,
-  language: "zh" | "en",
+  language: FatigueLanguage,
 ): LongSpanFatigueIssue | null {
   if (cadence.titlePressure?.pressure !== "high") {
     return null;
@@ -273,6 +294,15 @@ function buildTitleIssue(
       category: "Title Collapse",
       description: `Recent titles keep collapsing around "${repeatedToken}" (${count} hits in the current window), which makes chapter naming feel formulaic.`,
       suggestion: "Change the next title anchor. Use a new image, action, consequence, or character vector instead of the same keyword shell.",
+    };
+  }
+
+  if (language === "ko") {
+    return {
+      severity: "warning",
+      category: "제목 반복",
+      description: `최근 제목이 "${repeatedToken}"에 계속 수렴하고 있습니다 (현재 창에서 ${count}회). 제목이 정형화되기 시작했습니다.`,
+      suggestion: "다음 제목의 축을 바꾸세요. 같은 키워드 껍데기 대신 새로운 이미지, 행동, 결과, 인물 벡터를 쓰세요.",
     };
   }
 
@@ -315,7 +345,7 @@ async function loadRecentChapterBodies(
 function buildSentencePatternIssue(
   chapterBodies: ReadonlyArray<string>,
   boundary: "opening" | "ending",
-  language: "zh" | "en",
+  language: FatigueLanguage,
 ): LongSpanFatigueIssue | null {
   if (chapterBodies.length < LONG_SPAN_FATIGUE_THRESHOLDS.boundaryPatternMinBodies) return null;
 
@@ -351,6 +381,17 @@ function buildSentencePatternIssue(
       suggestion: boundary === "opening"
         ? "Change the next chapter opening vector. Start from action, consequence, or surprise instead of repeating the same camera move."
         : "Change the next chapter landing pattern. End on consequence, decision, or a new variable instead of repeating the same explanatory cadence.",
+    };
+  }
+
+  if (language === "ko") {
+    return {
+      severity: "warning",
+      category: boundary === "opening" ? "문장 시작 반복" : "문장 마무리 반복",
+      description: `최근 3화의 ${boundary === "opening" ? "도입" : "마무리"} 문장이 지나치게 비슷합니다 (인접 유사도 ${pairText}). 현재 ${boundary === "opening" ? "도입" : "마무리"} 패턴: "${sample}".`,
+      suggestion: boundary === "opening"
+        ? "다음 화의 도입 벡터를 바꾸세요. 같은 카메라 무브를 반복하지 말고 행동, 결과, 돌발 변수로 시작하세요."
+        : "다음 화의 착지 방식을 바꾸세요. 같은 설명형 리듬 대신 결과, 결단, 새 변수로 끝내세요.",
     };
   }
 
@@ -447,7 +488,7 @@ function extractBoundarySentence(content: string, boundary: "opening" | "ending"
     .join(" ");
 
   const sentences = flattened
-    .split(/(?<=[。！？!?\.])\s+/)
+    .split(/(?<=[。！？!?\.])(?:\s+|$)/)
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence.length > 0);
 
@@ -458,11 +499,18 @@ function extractBoundarySentence(content: string, boundary: "opening" | "ending"
   return boundary === "opening" ? sentences[0]! : sentences[sentences.length - 1]!;
 }
 
-function normalizeSentence(sentence: string, language: "zh" | "en"): string {
+function normalizeSentence(sentence: string, language: FatigueLanguage): string {
   if (language === "en") {
     return sentence
       .toLowerCase()
       .replace(ENGLISH_PUNCTUATION, "")
+      .trim();
+  }
+
+  if (language === "ko") {
+    return sentence
+      .toLowerCase()
+      .replace(KOREAN_PUNCTUATION, "")
       .trim();
   }
 
@@ -471,7 +519,7 @@ function normalizeSentence(sentence: string, language: "zh" | "en"): string {
     .toLowerCase();
 }
 
-function summarizeSentence(sentence: string, language: "zh" | "en"): string {
+function summarizeSentence(sentence: string, language: FatigueLanguage): string {
   if (language === "en") {
     const words = sentence
       .toLowerCase()
@@ -481,6 +529,17 @@ function summarizeSentence(sentence: string, language: "zh" | "en"): string {
       .slice(0, 6)
       .join(" ");
     return words.length > 0 ? words : sentence.slice(0, 32);
+  }
+
+  if (language === "ko") {
+    const words = sentence
+      .toLowerCase()
+      .replace(KOREAN_PUNCTUATION, " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 6)
+      .join(" ");
+    return words.length > 0 ? words : sentence.replace(KOREAN_PUNCTUATION, "").slice(0, 18);
   }
 
   const collapsed = sentence.replace(CHINESE_PUNCTUATION, "");
@@ -519,7 +578,7 @@ function buildBigrams(value: string): Map<string, number> {
 
 function isMeaningfulValue(value: string): boolean {
   const normalized = value.trim().toLowerCase();
-  return normalized.length > 0 && normalized !== "none" && normalized !== "(none)" && normalized !== "无";
+  return normalized.length > 0 && normalized !== "none" && normalized !== "(none)" && normalized !== "无" && normalized !== "없음";
 }
 
 const ENGLISH_STOP_WORDS = new Set([

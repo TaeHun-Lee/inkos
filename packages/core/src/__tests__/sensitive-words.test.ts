@@ -85,4 +85,14 @@ describe("analyzeSensitiveWords", () => {
     // Should have issues for both political and sexual/violence
     expect(result.issues.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("detects Korean sensitive terms with localized labels", () => {
+    const content = "대통령 이름을 직접 거론하진 않았지만 성행위와 참수 묘사가 함께 나왔다.";
+    const result = analyzeSensitiveWords(content, undefined, "ko");
+
+    expect(result.found.some((match) => match.word === "대통령")).toBe(true);
+    expect(result.found.some((match) => match.word === "성행위")).toBe(true);
+    expect(result.found.some((match) => match.word === "참수")).toBe(true);
+    expect(result.issues.some((issue) => issue.category === "민감어")).toBe(true);
+  });
 });

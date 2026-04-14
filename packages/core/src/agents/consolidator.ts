@@ -23,7 +23,7 @@ export class ConsolidatorAgent extends BaseAgent {
    * - For each completed volume, LLM compresses chapter summaries into a narrative paragraph
    * - Archives detailed summaries, keeps only recent volume's per-chapter rows
    */
-  async consolidate(bookDir: string): Promise<ConsolidationResult> {
+  async consolidate(bookDir: string, language?: "zh" | "en" | "ko"): Promise<ConsolidationResult> {
     const storyDir = join(bookDir, "story");
     const summariesPath = join(storyDir, "chapter_summaries.md");
     const outlinePath = join(storyDir, "volume_outline.md");
@@ -37,6 +37,8 @@ export class ConsolidatorAgent extends BaseAgent {
     if (!summariesRaw || !outlineRaw) {
       return { volumeSummaries: "", archivedVolumes: 0, retainedChapters: 0 };
     }
+
+    const resolvedLanguage = language ?? this.detectLanguage(summariesRaw);
 
     // Parse volume boundaries from outline
     const volumeBoundaries = this.parseVolumeBoundaries(outlineRaw);
@@ -82,7 +84,12 @@ export class ConsolidatorAgent extends BaseAgent {
 
     // LLM consolidation for each completed volume
     const existingVolSummaries = await readFile(volumeSummariesPath, "utf-8").catch(() => "");
-    const newSummaries: string[] = existingVolSummaries ? [existingVolSummaries.trim()] : ["# Volume Summaries\n"];
+    const volumeSummariesTitle = resolvedLanguage === "en"
+      ? "# Volume Summaries\n"
+      : resolvedLanguage === "ko"
+        ? "# 권별 요약\n"
+        : "# 卷级摘要\n";
+    const newSummaries: string[] = existingVolSummaries ? [existingVolSummaries.trim()] : [volumeSummariesTitle];
 
     for (const vol of completedVolumes) {
       const volSummaryRows = vol.rows.map((r) => r.raw).join("\n");
@@ -98,7 +105,12 @@ export class ConsolidatorAgent extends BaseAgent {
         },
       ], { temperature: 0.3, maxTokens: 1024 });
 
-      newSummaries.push(`\n## ${vol.name} (Ch.${vol.startCh}-${vol.endCh})\n\n${response.content.trim()}`);
+      const volHeading = resolvedLanguage === "en"
+        ? `## ${vol.name} (Ch.${vol.startCh}-${vol.endCh})`
+        : resolvedLanguage === "ko"
+          ? `## ${vol.name} (제${vol.startCh}화-${vol.endCh}화)`
+          : `## ${vol.name}（第${vol.startCh}-${vol.endCh}章）`;
+      newSummaries.push(`\n${volHeading}\n\n${response.content.trim()}`);
     }
 
     // Write volume summaries
@@ -128,8 +140,8 @@ export class ConsolidatorAgent extends BaseAgent {
   private parseVolumeBoundaries(outline: string): Array<{ name: string; startCh: number; endCh: number }> {
     const volumes: Array<{ name: string; startCh: number; endCh: number }> = [];
     const lines = outline.split("\n");
-    const volumeHeader = /^(第[一二三四五六七八九十百千万零〇\d]+卷|Volume\s+\d+)/i;
-    const rangePattern = /[（(]\s*(?:第|[Cc]hapters?\s+)?(\d+)\s*[-–~～—]\s*(\d+)\s*(?:章)?\s*[）)]|(?:第|[Cc]hapters?\s+)(\d+)\s*[-–~～—]\s*(\d+)\s*(?:章)?/i;
+    const volumeHeader = /^(第[一二三四五六七八九十百千万零〇\d]+卷|Volume\s+\d+|제\s*\d+\s*권|\d+권)/i;
+    const rangePattern = /[（(]\s*(?:第|제|[Cc]hapters?\s+)?(\d+)\s*[-–~～—]\s*(\d+)\s*(?:章|화)?\s*[）)]|(?:第|제|[Cc]hapters?\s+)(\d+)\s*[-–~～—]\s*(\d+)\s*(?:章|화)?/i;
 
     for (const rawLine of lines) {
       const line = rawLine.replace(/^#+\s*/, "").trim();
@@ -151,10 +163,20 @@ export class ConsolidatorAgent extends BaseAgent {
     return volumes;
   }
 
+  private detectLanguage(text: string): "zh" | "en" | "ko" {
+    const sample = text.slice(0, 2000);
+    const koCount = (sample.match(/[\uAC00-\uD7AF]/g) ?? []).length;
+    const zhCount = (sample.match(/[\u4E00-\u9FFF]/g) ?? []).length;
+    if (koCount > zhCount && koCount > 20) return "ko";
+    if (zhCount > 20) return "zh";
+    return "en";
+  }
+
   private parseSummaryTable(raw: string): { header: string; rows: Array<{ chapter: number; raw: string }> } {
     const lines = raw.split("\n");
-    const headerLines = lines.filter((l) => l.startsWith("|") && (l.includes("章节") || l.includes("Chapter") || l.includes("---")));
-    const dataLines = lines.filter((l) => l.startsWith("|") && !l.includes("章节") && !l.includes("Chapter") && !l.includes("---"));
+    const isHeaderLine = (l: string) => l.startsWith("|") && (l.includes("章节") || l.includes("Chapter") || /\|\s*화\s*\|/.test(l) || l.includes("---"));
+    const headerLines = lines.filter(isHeaderLine);
+    const dataLines = lines.filter((l) => l.startsWith("|") && !isHeaderLine(l));
 
     const header = headerLines.join("\n");
     const rows = dataLines.map((line) => {

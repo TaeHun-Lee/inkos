@@ -110,7 +110,7 @@ export class ComposerAgent extends BaseAgent {
   private async collectSelectedContext(
     storyDir: string,
     plan: PlanChapterOutput,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): Promise<ContextPackage["selectedContext"]> {
     const entries = await Promise.all([
       this.maybeContextSource(storyDir, "current_focus.md", "Current task focus for this chapter."),
@@ -305,7 +305,7 @@ export class ComposerAgent extends BaseAgent {
       readonly payoffTiming?: string;
       readonly notes: string;
     }>,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): Promise<ContextPackage["selectedContext"]> {
     const targetHookIds = [
       ...new Set([
@@ -332,7 +332,7 @@ export class ComposerAgent extends BaseAgent {
       const seedSummary = this.findHookSummary(summaries, hook.hookId, hook.startChapter, "seed");
       const latestSummary = this.findHookSummary(summaries, hook.hookId, hook.lastAdvancedChapter, "latest");
       const role = this.describeHookAgendaRole(plan, hook.hookId, language);
-      const promise = hook.expectedPayoff || (language === "en" ? "(unspecified)" : "（未写明）");
+      const promise = hook.expectedPayoff || (language === "en" ? "(unspecified)" : language === "ko" ? "(미기재)" : "（未写明）");
       const seedBeat = seedSummary
         ? this.renderHookDebtBeat(seedSummary)
         : (hook.notes || promise);
@@ -345,7 +345,9 @@ export class ComposerAgent extends BaseAgent {
         source: `runtime/hook_debt#${hook.hookId}`,
         reason: language === "en"
           ? "Narrative debt brief with original seed text for this hook agenda target."
-          : "含原始种子文本的叙事债务简报。",
+          : language === "ko"
+            ? "이 훅 아젠다 대상의 원문 seed를 포함한 서사 부채 브리프."
+            : "含原始种子文本的叙事债务简报。",
         excerpt: language === "en"
           ? [
               `${hook.hookId} (${hook.type}, ${role}, open ${age} chapters)`,
@@ -353,12 +355,19 @@ export class ComposerAgent extends BaseAgent {
               `original seed (ch${hook.startChapter}): ${seedBeat}`,
               latestBeat ? `latest turn (ch${hook.lastAdvancedChapter}): ${latestBeat}` : undefined,
             ].filter(Boolean).join(" | ")
-          : [
-              `${hook.hookId}（${hook.type}，${role}，已开${age}章）`,
-              `读者承诺：${promise}`,
-              `种于第${hook.startChapter}章：${seedBeat}`,
-              latestBeat ? `推进于第${hook.lastAdvancedChapter}章：${latestBeat}` : undefined,
-            ].filter(Boolean).join(" | "),
+          : language === "ko"
+            ? [
+                `${hook.hookId} (${hook.type}, ${role}, ${age}화 경과)`,
+                `독자 약속: ${promise}`,
+                `시작점 (제${hook.startChapter}화): ${seedBeat}`,
+                latestBeat ? `최근 진행 (제${hook.lastAdvancedChapter}화): ${latestBeat}` : undefined,
+              ].filter(Boolean).join(" | ")
+            : [
+                `${hook.hookId}（${hook.type}，${role}，已开${age}章）`,
+                `读者承诺：${promise}`,
+                `种于第${hook.startChapter}章：${seedBeat}`,
+                latestBeat ? `推进于第${hook.lastAdvancedChapter}章：${latestBeat}` : undefined,
+              ].filter(Boolean).join(" | "),
       }];
     });
   }
@@ -411,15 +420,15 @@ export class ComposerAgent extends BaseAgent {
   private describeHookAgendaRole(
     plan: PlanChapterOutput,
     hookId: string,
-    language: "zh" | "en",
+    language: "zh" | "en" | "ko",
   ): string {
     if (plan.intent.hookAgenda.eligibleResolve.includes(hookId)) {
-      return language === "en" ? "payoff-ready debt" : "可兑现旧债";
+      return language === "en" ? "payoff-ready debt" : language === "ko" ? "회수 가능 부채" : "可兑现旧债";
     }
     if (plan.intent.hookAgenda.staleDebt.includes(hookId)) {
-      return language === "en" ? "high-pressure debt" : "高压旧债";
+      return language === "en" ? "high-pressure debt" : language === "ko" ? "고압 부채" : "高压旧债";
     }
-    return language === "en" ? "mainline debt" : "主要旧债";
+    return language === "en" ? "mainline debt" : language === "ko" ? "주요 부채" : "主要旧债";
   }
 
   private findHookSummary(

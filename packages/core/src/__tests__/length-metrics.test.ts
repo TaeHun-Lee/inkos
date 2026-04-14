@@ -3,8 +3,10 @@ import {
   buildLengthSpec,
   chooseNormalizeMode,
   countChapterLength,
+  formatLengthCount,
   isOutsideHardRange,
   isOutsideSoftRange,
+  resolveLengthCountingMode,
 } from "../utils/length-metrics.js";
 
 describe("length metrics", () => {
@@ -14,6 +16,10 @@ describe("length metrics", () => {
 
   it("counts English chapter length using en_words", () => {
     expect(countChapterLength("He looked at the sky.", "en_words")).toBe(5);
+  });
+
+  it("counts Korean chapter length using ko_chars", () => {
+    expect(countChapterLength("안녕하세요 세계", "ko_chars")).toBe(7);
   });
 
   it("counts prose only for markdown-shaped Chinese chapters", () => {
@@ -52,6 +58,21 @@ describe("length metrics", () => {
     expect(spec.softMax).toBe(2500);
     expect(spec.hardMin).toBe(1600);
     expect(spec.hardMax).toBe(2800);
+  });
+
+  it("builds Korean character-count length defaults", () => {
+    const spec = buildLengthSpec(3000, "ko");
+
+    expect(spec.countingMode).toBe("ko_chars");
+    expect(spec.softMin).toBe(3500);
+    expect(spec.softMax).toBe(6500);
+    expect(spec.hardMin).toBe(3000);
+    expect(spec.hardMax).toBe(7500);
+  });
+
+  it("resolves and formats Korean length counts", () => {
+    expect(resolveLengthCountingMode("ko")).toBe("ko_chars");
+    expect(formatLengthCount(5000, "ko_chars")).toBe("5000자");
   });
 
   it("scales the conservative bands for smaller targets", () => {
